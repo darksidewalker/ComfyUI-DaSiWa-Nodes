@@ -89,6 +89,8 @@ class DaSiWaH3HiResRegenerate:
             'continuity_context': ('DF_H3_CONTINUITY_CONTEXT', {'tooltip': 'Matching continuity context: Append & Stage context, or Segment Prepare.segment_context in New segment only mode (render_latent → this node → Segment Decode). Protects the old prefix from diffusion refinement.'}),
             'spatial_tiling': ('BOOLEAN', {'default': True,
                 'tooltip': 'Allow automatic spatial tiling. Off samples the full canvas like the reference (more VRAM).'}),
+            'temporal_chunking': ('BOOLEAN', {'default': True,
+                'tooltip': 'Allow automatic temporal windows (up to 30 latent tokens each). Every window runs the complete refinement schedule, so a long video shows the same steps once per window. Off refines the whole video in one window like the reference (more VRAM).'}),
             'denoise': ('FLOAT', {'default': 1.0, 'min': 0.0, 'max': 1.0, 'step': 0.01,
                 'display_name': 'Upscale Refine Strength',
                 'tooltip': 'Refinement denoise, independent of LoRA strength. 1 keeps the published three-step schedule; lower values take its tail with native SplitSigmasDenoise rounding. 0 (or zero retained steps) skips diffusion, not latent upscaling. Original audio is unchanged.'}),
@@ -110,7 +112,7 @@ class DaSiWaH3HiResRegenerate:
     def regenerate(self, model, conditioning, latent, lora_name, strength=1.0, upscale_model='interpolation',
                    target='2K', seed=0, director_guide=None, vae=None, start_image=None, noise=None,
                    continuity_context=None, spatial_tiling=True, denoise=1.0, upscale_sharpness=1,
-                   temporal_join='crossfade', tile_references='full', tile_memory_estimate=True,
+                   temporal_chunking=True, temporal_join='crossfade', tile_references='full', tile_memory_estimate=True,
                    weight_residency='auto', max_resident_gb=0.0):
         if isinstance(denoise, bool) or not isinstance(denoise, (int, float)) or not 0 <= denoise <= 1:
             raise ValueError('H3 Hi-Res Regenerate denoise must be a finite number between 0 and 1.')
@@ -161,7 +163,7 @@ class DaSiWaH3HiResRegenerate:
             steps=max(1, refine_steps), denoise=denoise if refine_steps else 0.0,
             seed=seed, director_guide=director_guide, vae=vae, start_image=start_image, cfg=1.0,
             sampler_name='euler', noise=noise, continuity_context=continuity_context,
-            spatial_tiling=spatial_tiling, upscale_sharpness=upscale_sharpness,
+            spatial_tiling=spatial_tiling, temporal_chunking=temporal_chunking, upscale_sharpness=upscale_sharpness,
             temporal_join=temporal_join, tile_references=tile_references, tile_memory_estimate=tile_memory_estimate,
             weight_residency=weight_residency, max_resident_gb=max_resident_gb,
             sigmas=sigmas, sizes=stages, telemetry=telemetry)
