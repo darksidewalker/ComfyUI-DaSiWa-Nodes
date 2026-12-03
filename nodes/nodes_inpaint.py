@@ -35,6 +35,11 @@ def _gaussian_blur_2d(tensor, sigma):
     tensor: [B, C, H, W]
     sigma: float (standard deviation)
     Returns: blurred [B, C, H, W]
+
+    Edges are extended with the tensor's own border values (replicate) instead of
+    zeros. A mask that touches the image border must stay 1.0 there: with zero
+    padding the outermost ``int(3 * sigma)`` pixels fade to ``mask_min``, the bbox
+    stops short of the border, and the extreme image border is never regenerated.
     """
     if sigma <= 0:
         return tensor
@@ -46,9 +51,11 @@ def _gaussian_blur_2d(tensor, sigma):
     kernel_1d /= kernel_1d.sum()
 
     # Horizontal pass
-    out = F.conv2d(tensor, kernel_1d.unsqueeze(0).unsqueeze(0), padding=(radius, 0), groups=tensor.shape[1])
+    padded = F.pad(tensor, (radius, radius, 0, 0), mode="replicate")
+    out = F.conv2d(padded, kernel_1d.unsqueeze(0).unsqueeze(0), groups=tensor.shape[1])
     # Vertical pass
-    out = F.conv2d(out, kernel_1d.unsqueeze(0).unsqueeze(0).transpose(2, 3), padding=(0, radius), groups=out.shape[1])
+    padded = F.pad(out, (0, 0, radius, radius), mode="replicate")
+    out = F.conv2d(padded, kernel_1d.unsqueeze(0).unsqueeze(0).transpose(2, 3), groups=out.shape[1])
     return out
 
 
@@ -177,6 +184,12 @@ class DaSiWa_InpaintComposite:
             nchw = source.movedim(-1, 1)
             scaled = F.interpolate(nchw, size=(crop_h, crop_w), mode="bicubic", align_corners=False, antialias=True)
             source = scaled.movedim(1, -1).clamp(0.0, 1.0)
+
+        # A MASK can arrive as [H, W] or [B, H, W]; only the last two dims are spatial.
+        # Crop Prep takes its bbox from the first plane, so blend on that same plane
+        # instead of treating the batch dim as a height.
+        if mask.ndim >= 3:
+            mask = mask.reshape(-1, mask.shape[-2], mask.shape[-1])[0]
 
         # Scale mask back to original crop size too
         mh, mw = mask.shape[0], mask.shape[1]
