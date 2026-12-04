@@ -29,6 +29,11 @@ if __package__:
     from .nodes.nodes_minimax_h3_regenerate import DaSiWaH3HiResRegenerate
     from .nodes.nodes_minimax_h3_derope import DaSiWaH3DeropePrepare, DaSiWaH3DeropeRecover
     from .nodes.nodes_tiled_diffusion import DaSiWaTiledDiffusion
+    from .nodes.ltx_continuity.nodes import DaSiWaLTXContinuityPrepare, DaSiWaLTXContinuityAppend, DaSiWaLTXContinuityPublish
+    from .nodes.ltx_continuity import routes as ltx_continuity_routes
+    ltx_continuity_routes.register_routes(PromptServer.instance)
+    from .nodes.ltx_director.director import DaSiWaLTXDirector
+    from .nodes.ltx_director.guide import DaSiWaLTXDirectorGuide, DaSiWaLTXDirectorCropGuides
 
     from .nodes import nodes_system_monitor
     from .nodes import extra_samplers
@@ -79,6 +84,12 @@ if __package__:
         "DaSiWaH3DeropePrepare": DaSiWaH3DeropePrepare,
         "DaSiWaH3DeropeRecover": DaSiWaH3DeropeRecover,
         "DaSiWaTiledDiffusion": DaSiWaTiledDiffusion,
+        "DaSiWaLTXContinuityPrepare": DaSiWaLTXContinuityPrepare,
+        "DaSiWaLTXContinuityAppend": DaSiWaLTXContinuityAppend,
+        "DaSiWaLTXContinuityPublish": DaSiWaLTXContinuityPublish,
+        "DaSiWaLTXDirector": DaSiWaLTXDirector,
+        "DaSiWaLTXDirectorGuide": DaSiWaLTXDirectorGuide,
+        "DaSiWaLTXDirectorCropGuides": DaSiWaLTXDirectorCropGuides,
 
     }
 
@@ -120,6 +131,12 @@ if __package__:
         "DaSiWaH3DeropePrepare": "MiniMaxH3 • De-rope Prepare",
         "DaSiWaH3DeropeRecover": "MiniMaxH3 • De-rope Recover",
         "DaSiWaTiledDiffusion": "Tiled Diffusion (Image)",
+        "DaSiWaLTXContinuityPrepare": "LTX Continuity • Prepare",
+        "DaSiWaLTXContinuityAppend": "LTX Continuity • Append & Stage",
+        "DaSiWaLTXContinuityPublish": "LTX Continuity • Publish Export",
+        "DaSiWaLTXDirector": "DaSiWa LTX Director",
+        "DaSiWaLTXDirectorGuide": "DaSiWa LTX Director Guide",
+        "DaSiWaLTXDirectorCropGuides": "DaSiWa LTX Director Crop Guides",
 
     }
     log_startup_summary(len(NODE_CLASS_MAPPINGS))
