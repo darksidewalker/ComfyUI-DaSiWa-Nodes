@@ -89,6 +89,12 @@ body:
         - "MiniMaxH3 • De-rope Prepare"
         - "MiniMaxH3 • De-rope Recover"
         - "Tiled Diffusion (Image)"
+        - "LTX Continuity • Prepare"
+        - "LTX Continuity • Append & Stage"
+        - "LTX Continuity • Publish Export"
+        - "DaSiWa LTX Director"
+        - "DaSiWa LTX Director Guide"
+        - "DaSiWa LTX Director Crop Guides"
         - "Other / general"
     validations:
       required: true
