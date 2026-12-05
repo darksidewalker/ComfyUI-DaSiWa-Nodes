@@ -1,8 +1,9 @@
 """MiniMax H3 Hi-Res Regenerate: the Open-H3-Regenerate-2K refine recipe on the Enhanced Upscale core.
 
 Reference: NVlabs/Sana sol-engine models/Open-H3-Regenerate-2K (open_h3/pipeline.py, sigmas.py).
-Learned latent upscale to the target grid (4K via 2K), then up to three Euler steps at CFG 1 on
-the pinned schedule or its native denoise tail, with the merged refiner LoRA. Tiling, temporal windows, Continuity, Director endpoints,
+Learned latent upscale to the target grid (4K via 2K), then Euler steps at CFG 1 with the merged refiner LoRA:
+two steps from `refine_start` on the reference's two-step shape (default), or the pinned three-step schedule / its
+native denoise tail. Tiling, temporal windows, Continuity, Director endpoints,
 reference tokens and draft-audio passthrough are the unchanged DaSiWaH3TiledUpscale path.
 """
 from .nodes_minimax_h3_tiled_upscale import DaSiWaH3TiledUpscale, LOW_VRAM_INPUTS
@@ -10,6 +11,17 @@ from .h3_regenerate_telemetry import make_telemetry, phase
 
 # open_h3/sigmas.py SCHEDULES[3]; unshifted, so the model's shift setting does not apply.
 SIGMAS = (0.909375, 0.8571428571428571, 0.6666666666666666, 0.0)
+# open_h3 SCHEDULES[2], the reference's lighter two-step schedule. `refine_start` scales this shape to its start noise.
+SIGMAS_2 = (0.7, 0.49411764705882355, 0.0)
+# Default start noise: 0.1 under the measured sweet spot 0.70 (official two-step schedule). A/B 2026-12-05 on three clips
+# (photoreal close-up, CG character with a lightning flash, busy night street): composition held to 0.70 and began to move
+# at 0.75; the published 3-step schedule (0.909) invented content in blank bright areas.
+REFINE_START = 0.6
+
+
+def start_sigmas(start):
+    """Two Euler steps from `start` on the official two-step shape; exactly SIGMAS_2 at 0.7."""
+    return (float(start), float(start) * SIGMAS_2[1] / SIGMAS_2[0], 0.0)
 # Landscape (width, height) as upstream RESOLUTIONS: 1080P/4K on whole latent patches (1088/2176 rows).
 TARGETS = {'1080P': (1920, 1088), '2K': (2560, 1440), '4K': (3840, 2176)}
 
@@ -48,10 +60,12 @@ class DaSiWaH3HiResRegenerate:
     FUNCTION = 'regenerate'
     RETURN_TYPES = ('LATENT', 'STRING')
     RETURN_NAMES = ('latent', 'plan')
-    DESCRIPTION = ('Open-H3-Regenerate-2K refine preset: learned latent upscale to 1080P/2K/4K, then by default three Euler '
-                   'steps at CFG 1 on the published sigmas (lower denoise selects their tail) with the refiner LoRA patched onto a clone of the '
-                   'model only. Needs the LoRA converted to native H3 keys (Quant Station "Diffusers → H3"). '
-                   'Connect the plain H3 model without Turbo/Sharp LoRAs: the merged LoRA already contains them.')
+    DESCRIPTION = ('Open-H3-Regenerate-2K refine preset: learned latent upscale to 1080P/2K/4K, then Euler refinement at CFG 1 '
+                   'with the refiner LoRA patched onto a clone of the model only. By default two steps from Refine Start 0.6 on the '
+                   'official two-step shape, which keeps the draft composition; Refine Start 0 selects the published three-step '
+                   'schedule (or its tail via Upscale Refine Strength), its maximum the full published schedule. Needs the LoRA '
+                   'converted to native H3 keys (Quant Station "Diffusers → H3"). Connect the plain H3 model without Turbo/Sharp '
+                   'LoRAs: the merged LoRA already contains them.')
 
     def __init__(self):
         self.loaded_lora = None
@@ -98,6 +112,12 @@ class DaSiWaH3HiResRegenerate:
                 'display_name': 'Upscale Sharpness (2D tier)',
                 'tooltip': '2D learned upscaler tier: 1 = most faithful (default), 6 = sharpest with slightly more color shift. Ignored by the 3D upscaler, interpolation and target Original (no upscale).'}),
             **LOW_VRAM_INPUTS,
+            'refine_start': ('FLOAT', {'default': REFINE_START, 'min': 0.0, 'max': SIGMAS[0], 'step': 0.01,
+                'display_name': 'Refine Start (noise)',
+                'tooltip': 'Noise level the refinement starts from: two Euler steps on the official Open-H3 two-step shape '
+                           '(0.70 = that schedule exactly). Higher adds detail and moves the composition: measured sweet spot 0.70, '
+                           'changes from 0.75, invented content at the published 0.909. Default 0.6. 0 uses Upscale Refine Strength '
+                           '(published 3-step schedule tail); the maximum runs the full published 3-step schedule.'}),
         }}
 
     def load_lora(self, lora_name):
@@ -113,9 +133,11 @@ class DaSiWaH3HiResRegenerate:
                    target='2K', seed=0, director_guide=None, vae=None, start_image=None, noise=None,
                    continuity_context=None, spatial_tiling=True, denoise=1.0, upscale_sharpness=1,
                    temporal_chunking=True, temporal_join='crossfade', tile_references='full', tile_memory_estimate=True,
-                   weight_residency='auto', max_resident_gb=0.0):
+                   weight_residency='auto', max_resident_gb=0.0, refine_start=REFINE_START):
         if isinstance(denoise, bool) or not isinstance(denoise, (int, float)) or not 0 <= denoise <= 1:
             raise ValueError('H3 Hi-Res Regenerate denoise must be a finite number between 0 and 1.')
+        if isinstance(refine_start, bool) or not isinstance(refine_start, (int, float)) or not 0 <= refine_start <= SIGMAS[0]:
+            raise ValueError(f'H3 Hi-Res Regenerate refine_start must be a finite number between 0 and {SIGMAS[0]}.')
         if isinstance(upscale_sharpness, bool) or not isinstance(upscale_sharpness, int) or not 1 <= upscale_sharpness <= 6:
             raise ValueError('H3 Hi-Res Regenerate upscale_sharpness must be an integer between 1 and 6.')
         # Fail before the LoRA load, like the other options; upscale() repeats the same checks.
@@ -153,7 +175,10 @@ class DaSiWaH3HiResRegenerate:
             patched = model.clone()  # the caller's model and its generation chain stay unpatched
             patched.add_patches(patches, strength)
         sigmas = SIGMAS
-        if denoise < 1.0:
+        if 0 < refine_start < SIGMAS[0]:
+            sigmas = start_sigmas(refine_start)
+            denoise = 1.0  # the schedule is explicit; denoise only selects the legacy tail
+        elif denoise < 1.0:
             import torch
             from comfy_extras.nodes_custom_sampler import SplitSigmasDenoise
             sigmas = tuple(SplitSigmasDenoise.execute(torch.tensor(SIGMAS, dtype=torch.float64), denoise)[1].tolist())
@@ -168,4 +193,4 @@ class DaSiWaH3HiResRegenerate:
             weight_residency=weight_residency, max_resident_gb=max_resident_gb,
             sigmas=sigmas, sizes=stages, telemetry=telemetry)
         return output, (f'H3 Hi-Res Regenerate {target}; lora={lora_name} ({len(patches)} layers, strength {strength:g}); '
-                        f'denoise={denoise:g}; refine_steps={refine_steps}; {report}')
+                        f'denoise={denoise:g}; refine_start={refine_start:g}; refine_steps={refine_steps}; {report}')

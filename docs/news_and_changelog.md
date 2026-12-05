@@ -2,9 +2,11 @@
 
 Collection-wide news and change history for the DaSiWa Custom Nodes — one place to see what changed across every node. Per-node deep dives (UI guides, wiring, options) stay in their own docs, linked from the README.
 
-This changelog covers **2026-07-05 → 2026-12-03**. Older history lives in the git log. Entries within each section are listed **newest first**.
+This changelog covers **2026-07-05 → 2026-12-05**. Older history lives in the git log. Entries within each section are listed **newest first**.
 
 ## News
+
+- **Hi-Res Regenerate: Refine Start, a continuous strength that keeps the composition (0.5.68, changes the default):** the node gains `refine_start` (appended optional input, default **0.6**). It runs two Euler steps from that noise level on the reference's own lighter two-step schedule shape (`0.7 → 0.494 → 0`; 0.70 is that schedule exactly). The old `denoise` only picked 1, 2 or 3 of the published steps, so every value from 0.17 to 0.49 rendered the same pass, and the published three steps start at 0.909: they re-draw most of the frame and filled a bright lightning flash with an invented figure. Measured on three clips (photoreal close-up, CG character with a lightning flash, busy night street), two steps beat one at the same start noise (8–19 % more detail at 0.70–0.80 for the same composition change); the composition held up to **0.70** and began to move at 0.75 (a neon sign grew, a tram roof reshaped). The default 0.6 sits 0.1 under that sweet spot. **Behaviour change:** saved workflows without the widget now render with Refine Start 0.6; set it to **0** for the previous behaviour (published schedule, `denoise` selects its tail) or to its **maximum 0.909** for the full published recipe. Also repaired two stale tests that missed the 0.5.65 `temporal_chunking` input.
 
 - **LTX Continuity and the DaSiWa LTX Director (0.5.67):** new nodes **LTX Continuity • Prepare / Append & Stage / Publish Export** extend an LTX 2.x take from a saved latent checkpoint (pinned latent + audio tail, window sampled, appended to the untouched source); multi-pass runs (Prepare `stream` first_pass/final, half-size tail in the checkpoint), a final latent upscale after Append, *New segment only* exports (Append `segment_audio_latent`, Publish accepts a segment-length file), and experimental Prepare `use_guide`/`freeze_overlap` and Append `join` options (defaults unchanged: guide on, freeze off, prefix); and **DaSiWa LTX Director / Guide / Crop Guides**, a renamed GPL-3 fork of WhatDreamsCost's LTX Director that coexists with the original. Measured on LTX 2.3 (73 → 145 frames, seam at baseline); 2.5 pending. DEAS consumes the continuity nodes (`ltx.continuity` intent). [Wiring →](ltx_continuity.md), [Director →](ltx_director.md)
 
@@ -265,6 +267,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.5.68 | 12-05 | Hi-Res Regenerate `refine_start` (default 0.6): two steps on the reference two-step shape keep the draft composition; 0 = previous schedule |
 | 0.5.67 | 12-04 | LTX Continuity nodes (Prepare, Append & Stage, Publish Export) and the DaSiWa LTX Director fork |
 | 0.5.66 | 12-03 | Inpaint Crop Prep mask blur keeps border masks intact to the picture edge (replicate instead of zero padding, #105); Inpaint Composite accepts a batched MASK |
 | 0.5.65 | 11-30 | Hi-Res Regenerate `temporal_chunking` input: refine the whole video in one window (DEAS #59) |

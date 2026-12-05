@@ -124,7 +124,7 @@ def test_original_target_refines_at_input_size_without_upscale(node, monkeypatch
     monkeypatch.setattr(u, 'sample_chunk', sample)
     source, model = latent(2, 6, 10), FakePatcher()
     out, report = node.regenerate(model, [], source, 'regen.safetensors',
-                                  target='Original', upscale_model='missing-unused.safetensors', **controls)
+                                  target='Original', upscale_model='missing-unused.safetensors', refine_start=0, **controls)
     assert torch.equal(out['samples'].tensors[0], source['samples'].tensors[0])
     assert out['samples'].tensors[1] is source['samples'].tensors[1]
     assert model.patches == [] and bool(calls) == (len(expected) > 1)
@@ -174,7 +174,7 @@ def test_refine_strength_uses_native_schedule_tail_and_preserves_audio(node, mon
     monkeypatch.setattr(u, 'sample_chunk', sample)
     source, model = latent(2, 4, 4), FakePatcher()
     source['batch_index'] = [3]
-    out, report = node.regenerate(model, [], source, 'regen.safetensors', seed=37, strength=0.0, **controls)
+    out, report = node.regenerate(model, [], source, 'regen.safetensors', seed=37, strength=0.0, refine_start=0, **controls)
     retained = len(expected) - 1
     assert len(sampled) == len(endpoints) == bool(retained)
     assert all(torch.equal(sigmas, torch.tensor(expected)) for sigmas in sampled)
@@ -210,7 +210,7 @@ def test_sharpness_reaches_learned_upscaler_without_diffusion(node, monkeypatch,
     monkeypatch.setattr(upscale, 'H3LatentUpscaler', Backend)
     source = latent(2, 4, 4)
     out, report = node.regenerate(FakePatcher(), [], source, 'regen.safetensors',
-                                  upscale_model=name, denoise=0.0, **controls)
+                                  upscale_model=name, denoise=0.0, refine_start=0, **controls)
     assert loaded == [(name, torch.device('cpu'), 'auto', tier)]
     assert resized == [(4, 8)] and closed == [True]
     assert torch.equal(out['samples'].tensors[0], u.resize_video(source['samples'].tensors[0], 4, 8))
@@ -229,7 +229,7 @@ def test_wrapper_preserves_positional_inputs_and_passes_controls_to_core(node, m
 
     def capture(self, patched, conditioning, latent, *, upscale_model, steps, denoise, seed,
                 director_guide, vae, start_image, cfg, sampler_name, noise, continuity_context,
-                spatial_tiling, upscale_sharpness, temporal_join, tile_references, tile_memory_estimate,
+                spatial_tiling, temporal_chunking, upscale_sharpness, temporal_join, tile_references, tile_memory_estimate,
                 weight_residency, max_resident_gb, sigmas, sizes, telemetry):
         called.append(True)
         assert patched is model.clones[0] and patched.patches[0][1] == 0.65 and model.patches == []
@@ -238,7 +238,7 @@ def test_wrapper_preserves_positional_inputs_and_passes_controls_to_core(node, m
         assert (temporal_join, tile_references, tile_memory_estimate) == ('crossfade', 'full', True)
         assert (weight_residency, max_resident_gb) == ('auto', 0.0)
         assert steps == max(1, len(expected) - 1) and denoise == (requested if len(expected) > 1 else 0.0)
-        assert seed == 43 and cfg == 1.0 and sampler_name == 'euler' and not spatial_tiling
+        assert seed == 43 and cfg == 1.0 and sampler_name == 'euler' and not spatial_tiling and temporal_chunking is True
         assert director_guide is guide and vae is video_vae and start_image is first
         assert noise is external_noise and continuity_context is context and telemetry is emit
         assert sigmas == expected and sizes == r.regenerate_stages(64, 64, '4K')
@@ -248,7 +248,8 @@ def test_wrapper_preserves_positional_inputs_and_passes_controls_to_core(node, m
 
     monkeypatch.setattr(r.DaSiWaH3TiledUpscale, 'upscale', capture)
     out, report = node.regenerate(model, positive, source, 'regen.safetensors', 0.65, 'up.safetensors',
-                                  '4K', 43, guide, video_vae, first, external_noise, context, False, requested, 6)
+                                  '4K', 43, guide, video_vae, first, external_noise, context, False, requested, 6,
+                                  refine_start=0)
     assert called == [True] and out is source and report.endswith('core report')
 
 
@@ -310,7 +311,7 @@ def test_pinned_sigmas_euler_cfg1_and_lora_only_on_clone(node, monkeypatch):
     model = FakePatcher()
     source = latent()
     out, plan = node.regenerate(model, [[torch.zeros(1, 3, 4), {}]], source, 'regen.safetensors',
-                                strength=0.8, upscale_model=name, target='4K')
+                                strength=0.8, upscale_model=name, target='4K', refine_start=0)
     assert model.patches == []                       # caller's generation chain stays unpatched
     working = calls[0][0]
     assert working.patches[0][1] == 0.8 and set(working.patches[0][0]) == {LAYER + '.weight'}
@@ -470,9 +471,11 @@ def test_schema_and_defaults(monkeypatch):
     assert list(schema['required']) == ['model', 'conditioning', 'latent', 'lora_name', 'strength',
                                         'upscale_model', 'target', 'seed']
     assert list(schema['optional']) == ['director_guide', 'vae', 'start_image', 'noise',
-                                        'continuity_context', 'spatial_tiling', 'denoise', 'upscale_sharpness',
+                                        'continuity_context', 'spatial_tiling', 'temporal_chunking', 'denoise', 'upscale_sharpness',
                                         'temporal_join', 'tile_references', 'tile_memory_estimate',
-                                        'weight_residency', 'max_resident_gb']
+                                        'weight_residency', 'max_resident_gb', 'refine_start']
+    start = schema['optional']['refine_start']
+    assert start[0] == 'FLOAT' and (start[1]['default'], start[1]['min'], start[1]['max']) == (0.6, 0.0, r.SIGMAS[0])
     assert schema['optional']['denoise'][:1] == ('FLOAT',)
     assert schema['optional']['denoise'][1]['default'] == 1.0
     assert (schema['optional']['denoise'][1]['min'], schema['optional']['denoise'][1]['max']) == (0.0, 1.0)
@@ -488,7 +491,40 @@ def test_schema_and_defaults(monkeypatch):
     assert params['target'].default == '2K' and params['strength'].default == 1.0
     assert list(params) == ['self', 'model', 'conditioning', 'latent', 'lora_name', 'strength', 'upscale_model',
                             'target', 'seed', 'director_guide', 'vae', 'start_image', 'noise',
-                            'continuity_context', 'spatial_tiling', 'denoise', 'upscale_sharpness',
+                            'continuity_context', 'spatial_tiling', 'denoise', 'upscale_sharpness', 'temporal_chunking',
                                         'temporal_join', 'tile_references', 'tile_memory_estimate',
-                                        'weight_residency', 'max_resident_gb']
+                                        'weight_residency', 'max_resident_gb', 'refine_start']
     assert params['denoise'].default == 1.0 and params['upscale_sharpness'].default == 1
+    assert params['refine_start'].default == 0.6
+
+
+@pytest.mark.parametrize('controls,expected', [
+    ({}, (0.6, 0.6 * 0.49411764705882355 / 0.7, 0.0)),                       # default: two steps from 0.6
+    ({'refine_start': 0.7}, r.SIGMAS_2),                                        # the reference two-step schedule exactly
+    ({'refine_start': 0.7, 'denoise': 0.2}, r.SIGMAS_2),                       # an explicit start ignores the legacy tail
+    ({'refine_start': 0.45}, (0.45, 0.45 * 0.49411764705882355 / 0.7, 0.0)),
+    ({'refine_start': r.SIGMAS[0]}, r.SIGMAS),                                  # maximum: the full published schedule
+    ({'refine_start': 0.0, 'denoise': 0.5}, r.SIGMAS[-3:]),                    # 0: legacy denoise tail
+    ({'refine_start': 0.0, 'denoise': 0.0}, r.SIGMAS[-1:]),                    # 0 + denoise 0: upscale only
+])
+def test_refine_start_runs_two_steps_on_the_reference_shape(node, monkeypatch, controls, expected):
+    sampled = []
+    monkeypatch.setattr(r, 'regenerate_stages', lambda *a: [(128, 64)])
+    monkeypatch.setattr(u, 'encode_endpoints', lambda conditioning, *a, **k: (conditioning, 'test endpoints'))
+    def sample(working, positive, negative, cfg, samples, mask, noise, sampler, sigmas, seed):
+        sampled.append(sigmas)
+        assert cfg == 1.0
+        return samples
+    monkeypatch.setattr(u, 'sample_chunk', sample)
+    out, report = node.regenerate(FakePatcher(), [], latent(2, 4, 4), 'regen.safetensors', **controls)
+    steps = len(expected) - 1
+    assert len(sampled) == bool(steps)
+    assert all(torch.allclose(sigmas.double(), torch.tensor(expected, dtype=torch.float64), atol=1e-6) for sigmas in sampled)
+    assert f'refine_steps={steps}' in report and f"refine_start={controls.get('refine_start', 0.6):g}" in report
+
+
+@pytest.mark.parametrize('value', [-0.01, 0.91, float('nan'), float('inf'), True, '0.6'])
+def test_invalid_refine_start_fails_before_loading_lora(node, monkeypatch, value):
+    monkeypatch.setattr(node, 'load_lora', lambda name: pytest.fail('loaded LoRA before validation'))
+    with pytest.raises(ValueError, match='refine_start'):
+        node.regenerate(FakePatcher(), [], latent(2, 4, 4), 'regen.safetensors', refine_start=value)
