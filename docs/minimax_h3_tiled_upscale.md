@@ -219,7 +219,23 @@ Use a fixed seed for these comparisons. More diffusion steps or higher CFG are n
 3. Connect the returned `latent` to your AV decode chain, then send decoded frames and audio to the exporter. For Director endpoints, also connect `director_guide` and the H3 video `vae`; `start_image` provides an explicit first-frame override.
 4. With Continuity, assemble before refinement and connect the matching `continuity_context`; keep the [existing Segment Prepare/Decode or Append & Stage order](h3_continuity.md#which-option-to-use).
 
-Defaults are **2K**, **strength 1**, **seed 0** and **spatial tiling on**. The learned-upscaler picker prefers an installed 3D checkpoint, then 2D, then `interpolation`; interpolation is not the learned reference recipe. Full-canvas refinement with tiling off needs more VRAM. Temporal windows and memory planning use the shared core defaults; this node does not expose Enhanced Upscale's full control set.
+Defaults are **2K**, **strength 1**, **Refine Start 0.6**, **seed 0** and **spatial tiling on**. The learned-upscaler picker prefers an installed 3D checkpoint, then 2D, then `interpolation`; interpolation is not the learned reference recipe. Full-canvas refinement with tiling off needs more VRAM. Temporal windows and memory planning use the shared core defaults; this node does not expose Enhanced Upscale's full control set.
+
+### Refine Start (0.5.68)
+
+`refine_start` (0–0.909375, default **0.6**) sets the noise level the refinement starts from and runs **two Euler steps** on the reference's lighter two-step shape: sigmas `(s, s × 0.494/0.7, 0)`, so **0.70** is the reference `SCHEDULES[2]` exactly. **0** falls back to `denoise` on the published three-step schedule (`0.909 → 0.857 → 0.667 → 0`, tail selected by `SplitSigmasDenoise`; `denoise` 0 = upscale only), and the **maximum** runs the full published three steps.
+
+Why: `denoise` can only select 1, 2 or 3 of the published steps (every value 0.17–0.49 renders the same one-step pass from 0.667, 0.50–0.83 the same two steps from 0.857), and the full schedule starts at 0.909, which re-draws most of the frame. Measured 2026-12-05 (MiniMax H3 GXS turbo INT8, 0.38 MP drafts, Sol INT8 VAE, Regenerate 2K, three clips: photoreal close-up, CG character with a lightning flash, busy night street):
+
+| Start noise (two steps) | Composition change vs draft (mean / worst local block, street clip) | Fine detail vs draft (close-up / street) |
+|---|---|---|
+| 0.60 (default) | 3.22 / 32 | 4.7× / 6.3× |
+| 0.70 (reference two-step) | 3.89 / 38 | 5.2× / 7.7× |
+| 0.75 | 4.38 / 60 (sign and tram roof reshaped) | 5.5× / 8.6× |
+| 0.80 | 5.04 / 66 | 6.1× / 10.0× |
+| published 3 steps (0.909) | 9.32 / 139 (invented content in blank bright areas) | 10.9× / 17.9× |
+
+Two steps gave 8–19 % more detail than one step from the same noise level at 0.70–0.80 (similar at 0.60), for the same composition change. The default sits 0.1 under the 0.70 sweet spot. One seed per clip: comparative, not a law.
 
 ### Regenerate only at input resolution
 
