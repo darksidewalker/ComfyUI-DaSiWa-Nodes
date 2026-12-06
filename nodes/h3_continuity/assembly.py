@@ -13,6 +13,18 @@ log = logging.getLogger(__name__)
 # one-sample presentation-duration readback in _verify. A 48 kHz movie timescale keeps
 # both the edit list and the track duration sample-exact; FFmpeg 8 derives this itself.
 MP4_OPTIONS = {"movflags": "+faststart", "movie_timescale": "48000"}
+# Pack exports before 0.5.72 were encoded exactly like the tagged ones (BT.601 matrix, limited
+# range) but untagged (AVCOL_*_UNSPECIFIED = 2); they must still join exports that carry the tags.
+_UNTAGGED_PACK_EXPORT = {"color_primaries": 2, "color_trc": 2, "colorspace": 2}
+_TAGGED_PACK_EXPORT = {"color_primaries": 1, "color_trc": 1, "colorspace": 6}
+
+
+def _comparable_colors(colors):
+    """Colour properties for the join compatibility check only; written tags stay the source's own."""
+    colors = {key: int(value) for key, value in colors.items()}
+    if {key: colors[key] for key in _UNTAGGED_PACK_EXPORT} == _UNTAGGED_PACK_EXPORT:
+        colors.update(_TAGGED_PACK_EXPORT)
+    return colors
 
 
 def _id(value):
@@ -254,7 +266,7 @@ def _plan(data, store=None, input_root=None, output_root=None, check=None, temp_
             current_colors = {k: getattr(ctx, k) for k in ("color_primaries", "color_trc", "colorspace", "color_range")}
             # Untagged YUV range decodes as limited (MPEG); compare it as such.
             current_colors["color_range"] = current_colors["color_range"] or 1
-            if colors is not None and colors != current_colors:
+            if colors is not None and _comparable_colors(colors) != _comparable_colors(current_colors):
                 raise ValueError("Source color properties differ; normalize explicitly first.")
             colors = current_colors
             duration = stream.duration * stream.time_base if stream.duration is not None else None

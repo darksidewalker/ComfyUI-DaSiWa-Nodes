@@ -336,6 +336,23 @@ def test_assembly_preserves_explicit_sdr_color_tags(tmp_path):
         assert {k: getattr(ctx, k) for k in colors} == colors
 
 
+PACK_TAGS = dict(color_primaries=1, color_trc=1, colorspace=6, color_range=1)
+
+
+@pytest.mark.parametrize("first,second,ok", [
+    (None, PACK_TAGS, True),   # a pre-0.5.72 untagged export joins a tagged one: same BT.601 encoding
+    (PACK_TAGS, None, True),
+    (dict(color_primaries=1, color_trc=1, colorspace=1, color_range=1), None, False),  # BT.709 matrix differs
+    (dict(color_primaries=1, color_trc=1, colorspace=1, color_range=1), PACK_TAGS, False),
+])
+def test_untagged_pack_exports_join_tagged_ones_only(tmp_path, first, second, ok):
+    make_video(tmp_path / "a.mov", audio=False, colors=first)
+    make_video(tmp_path / "b.mov", audio=False, colors=second)
+    result = backend().preflight(request([dict(kind="media", filename="a.mov"), dict(kind="media", filename="b.mov")]),
+                                 input_root=tmp_path, output_root=tmp_path)
+    assert result["ok"] is ok, result
+
+
 @pytest.mark.parametrize("options", [dict(fps=30), dict(colors={"color_trc": 16}), dict(colors={"color_trc": 18})])
 def test_preflight_rejects_unsupported_fps_or_hdr(tmp_path, options):
     make_video(tmp_path / "bad.mov", audio=False, **options)
