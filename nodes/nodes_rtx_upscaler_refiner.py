@@ -14,11 +14,13 @@ import folder_paths
 try:
     from .helper_batch_output import (
         allocate_cpu_output, can_allocate_in_ram, tensor_nbytes, available_ram_bytes,
+        MAX_DISK_BACKED_FREE_FRACTION, disk_backed_output_budget_bytes,
     )
     from .helper_logging import log_dasiwa
 except ImportError:
     from helper_batch_output import (
         allocate_cpu_output, can_allocate_in_ram, tensor_nbytes, available_ram_bytes,
+        MAX_DISK_BACKED_FREE_FRACTION, disk_backed_output_budget_bytes,
     )
     from helper_logging import log_dasiwa
 
@@ -294,9 +296,35 @@ def _dasiwa_rtx_reclaim_ram(shape, dtype, required_bytes):
     return available, reserve, usable
 
 
+DISK_OUTPUT_MODES = ("off", "auto", "always")
+
+
+def _disk_output_mode(allow_mmap: bool, disk_output: str) -> str:
+    """Resolve the disk tier policy. The legacy boolean wins, so graphs saved before
+    `disk_output` exist behave exactly as before (issue #86).
+    """
+    if allow_mmap:
+        return "always"
+    if disk_output not in DISK_OUTPUT_MODES:
+        raise ValueError(f"Unsupported RTX disk_output: {disk_output}")
+    return disk_output
+
+
+def _disk_tier_hint(directory: str, required_bytes: int) -> str:
+    """Name the real disk budget instead of 'sufficient temp disk space' (issue #86)."""
+    try:
+        budget = disk_backed_output_budget_bytes(directory)
+    except OSError:
+        return f"A disk-backed output needs {required_bytes / 1024 ** 3:.2f} GiB in '{directory}'."
+    return (f"A disk-backed output needs {required_bytes / 1024 ** 3:.2f} GiB in '{directory}' "
+            f"({budget / 1024 ** 3:.2f} GiB usable there, at most "
+            f"{MAX_DISK_BACKED_FREE_FRACTION:.0%} of its free space).")
+
+
 def _allocate_output_tensor(shape, dtype, device, soft_empty_cache=False, allow_mmap=False,
-                            auto_unload_models=True, working_reserve_bytes=0, compute_device=None):
-    """Full output allocation: GPU (24 GiB cap + working reserve), RAM, opt-in mmap.
+                            auto_unload_models=True, working_reserve_bytes=0, compute_device=None,
+                            disk_output="off"):
+    """Full output allocation: GPU (24 GiB cap + working reserve), RAM, disk tier by policy.
 
     CUDA empty reserves its full size immediately. CPU empty avoids zero-fill,
     but does not make writing an oversized batch safe.
@@ -344,14 +372,25 @@ def _allocate_output_tensor(shape, dtype, device, soft_empty_cache=False, allow_
                f"reserve={reserve / 1024 ** 3:.2f} GiB, usable={usable / 1024 ** 3:.2f} GiB.")
     if required_bytes <= usable:
         return torch.empty(shape, dtype=dtype), None
-    if not allow_mmap:
+    directory = _temporary_output_directory()
+    mode = _disk_output_mode(allow_mmap, disk_output)
+    if mode == "off":
         raise RuntimeError(
             f"RTX output requires {required_bytes / 1024 ** 3:.2f} GiB; "
             f"available RAM={available / 1024 ** 3:.2f} GiB, "
             f"reserve={reserve / 1024 ** 3:.2f} GiB, usable={usable / 1024 ** 3:.2f} GiB. "
-            "Reduce frame count/target resolution "
-            "or explicitly enable use_mmap with sufficient temp disk space.")
-    return allocate_cpu_output(shape, dtype, _temporary_output_directory(), force_mmap=True)
+            + _disk_tier_hint(directory, required_bytes)
+            + " Reduce frame count/target resolution, or set disk_output to 'auto' "
+            "(disk only when RAM cannot hold the batch) or 'always'; the legacy use_mmap "
+            "switch is equivalent to 'always'.")
+    if mode == "auto":
+        log_dasiwa(
+            "RTX Upscaler & Refiner",
+            f"RAM output budget exceeded ({required_bytes / 1024 ** 3:.2f} GiB); "
+            "falling back to a disk-backed output. " + _disk_tier_hint(directory, required_bytes)
+            + " Processing may be slower; the file is removed when the output tensor is freed.",
+        )
+    return allocate_cpu_output(shape, dtype, directory, force_mmap=True)
 
 def _aligned_aspect_size(
     target_width: float,
@@ -906,6 +945,12 @@ class DaSiWa_RTX_UpscalerRefiner:
                 }[name]})
         optional["hdr_debanding"] = ("BOOLEAN", {"default": True, "dasiwa_unavailable": not capabilities["hdr"],
             "description": "On: enable TrueHDR DL-Debander to reduce visible banding; Off: disable it. Active only with hdr_enabled; on is the NVIDIA default."})
+        # Appended last: graphs saved before this input keep their wiring and behaviour (issue #86).
+        optional["disk_output"] = (list(DISK_OUTPUT_MODES), {"default": "off", "description":
+            "Where the complete output batch is held when neither budgeted VRAM nor available RAM can hold it.\n"
+            "off (default): never use disk; fail with the required bytes and the checked temp directory.\n"
+            "auto: fall back to a disk-backed (mmap) output automatically at that point; slower, needs free space on the ComfyUI temp drive.\n"
+            "always: write the output disk-backed whenever RAM output is not chosen; equivalent to the legacy use_mmap switch, which wins when it is on."})
         # Native ComfyUI hover help, also retain descriptions for extension consumers.
         for inputs in schema.values():
             for _, options in inputs.values():
@@ -966,6 +1011,7 @@ class DaSiWa_RTX_UpscalerRefiner:
         hdr_middle_gray=50,
         hdr_luminance=650,
         hdr_debanding=True,
+        disk_output="off",
     ):
         capabilities = _dasiwa_rtx_capabilities()
         if image_encoding not in ("8-bit RGB", "10-bit RGB (RGB10A2)"):
@@ -977,6 +1023,9 @@ class DaSiWa_RTX_UpscalerRefiner:
             raise RuntimeError("RTX SDK TrueHDR is unavailable; restart after installing a supported SDK.")
         if upscale.startswith("Streaming") and upscale not in capabilities["streaming"]:
             raise RuntimeError(f"RTX SDK {upscale} is unavailable.")
+        # Rejected before any allocation: an unknown disk policy must not silently mean 'off'.
+        if disk_output not in DISK_OUTPUT_MODES:
+            raise ValueError(f"Unsupported RTX disk_output: {disk_output}")
         for strength in (denoise_strength, deblur_strength, upscale_strength):
             if not math.isfinite(strength) or not 0 <= strength <= 1:
                 raise ValueError("RTX strengths must be finite and between 0 and 1.")
@@ -1039,6 +1088,7 @@ class DaSiWa_RTX_UpscalerRefiner:
             (batch_size, target_height, target_width, output_channels), out_dtype, out_device,
             soft_empty_cache=empty_cache,
             allow_mmap=use_mmap,
+            disk_output=disk_output,
             auto_unload_models=auto_unload_models,
             compute_device=cuda_device,
             working_reserve_bytes=_dasiwa_rtx_working_reserve(

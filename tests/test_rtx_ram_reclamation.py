@@ -38,7 +38,7 @@ def test_no_host_eviction_without_pressure_or_permission(monkeypatch, enough_ram
     if enough_ram:
         rtx._allocate_output_tensor((1, 8, 8, 3), torch.float32, torch.device("cpu"), auto_unload_models=enabled)
     else:
-        with pytest.raises(RuntimeError, match="enable use_mmap"):
+        with pytest.raises(RuntimeError, match="disk_output"):
             rtx._allocate_output_tensor((1, 8, 8, 3), torch.float32, torch.device("cpu"), auto_unload_models=enabled)
 
 
@@ -73,7 +73,7 @@ def test_unreclaimable_input_still_obeys_mmap_permission(monkeypatch, allow_mmap
     if allow_mmap:
         assert rtx._allocate_output_tensor((1, 8, 8, 3), torch.float32, torch.device("cpu"), allow_mmap=True) == (marker, "mapped")
     else:
-        with pytest.raises(RuntimeError, match="enable use_mmap"):
+        with pytest.raises(RuntimeError, match="disk_output"):
             rtx._allocate_output_tensor((1, 8, 8, 3), torch.float32, torch.device("cpu"))
     assert requests == [{"free_active": False}, {"free_active": True}]
 
@@ -82,7 +82,7 @@ def test_older_comfy_without_host_hooks_retains_clear_failure(monkeypatch):
     monkeypatch.setattr(rtx, "available_ram_bytes", lambda: 0)
     monkeypatch.setattr(rtx, "_memory_management", None)
     monkeypatch.setattr(rtx, "_model_management", SimpleNamespace())
-    with pytest.raises(RuntimeError, match="enable use_mmap"):
+    with pytest.raises(RuntimeError, match="disk_output"):
         rtx._allocate_output_tensor((1, 8, 8, 3), torch.float32, torch.device("cpu"))
 
 

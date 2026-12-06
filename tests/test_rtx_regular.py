@@ -461,7 +461,7 @@ def test_ram_short_controlled_abort_or_explicit_mmap(monkeypatch, allow_mmap):
     if allow_mmap:
         assert rtx._allocate_output_tensor((1, 8, 8, 3), torch.float32, torch.device("cpu"), allow_mmap=True) == (marker, "mapped")
     else:
-        with pytest.raises(RuntimeError, match="enable use_mmap"):
+        with pytest.raises(RuntimeError, match="disk_output"):
             rtx._allocate_output_tensor((1, 8, 8, 3), torch.float32, torch.device("cpu"))
 
 
