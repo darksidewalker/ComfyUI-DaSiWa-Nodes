@@ -312,10 +312,12 @@ function dasiwaSeedControlPrepareAll() {
 
 function dasiwaSeedControlPatchGraphToPrompt() {
   if (app.__dasiwaSeedGraphPromptPatched || typeof app?.graphToPrompt !== "function") return;
-  const originalGraphToPrompt = app.graphToPrompt.bind(app);
+  // Keep the original reachable through a property of app: calling it as a method of app keeps
+  // the `this` the original expects, without rebinding it, and the wrapper can never recurse.
+  app.__dasiwaSeedOriginalGraphToPrompt = app.graphToPrompt;
   app.graphToPrompt = async function (...args) {
     dasiwaSeedControlPrepareAll();
-    return originalGraphToPrompt(...args);
+    return app.__dasiwaSeedOriginalGraphToPrompt(...args);
   };
   app.__dasiwaSeedGraphPromptPatched = true;
 }
