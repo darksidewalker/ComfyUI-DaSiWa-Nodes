@@ -158,3 +158,36 @@ def test_frame_exports_embed_workflow_metadata_like_save_image(video, tmp_path):
     # save_metadata off passes None: plain PNGs as before.
     plain = video._save_frame_exports(images, str(tmp_path / "plain.mp4"), True, False, metadata=None)
     assert "workflow" not in Image.open(plain[0]).text
+
+
+@pytest.mark.parametrize("encoder,container,bit_depth", [("libx264", "MP4", 8), ("libsvtav1", "MP4", 8),
+                                                         ("libsvtav1", "MP4", 10), ("libvpx-vp9", "WebM", 8)])
+def test_outputs_carry_the_colour_tags_of_the_yuv_they_encode(video, tmp_path, encoder, container, bit_depth):
+    # Untagged, players decode HD with BT.709 and SD with BT.601; PyAV encodes BT.601 at every size.
+    if encoder not in av.codecs_available:
+        pytest.skip(f"{encoder} unavailable")
+    rgb = np.array([200, 40, 160], dtype=np.float64)
+    images = torch.from_numpy(rgb / 255).float().expand(3, 64, 64, 3)
+    path = tmp_path / f"color.{'webm' if container == 'WebM' else 'mp4'}"
+    video.helper_pyav_video.encode_attempt(str(path), container, encoder, 64, 64, 24, bit_depth, 20,
+                                           lambda: video._frame_arrays(images, bit_depth, False))
+    with av.open(str(path)) as source:
+        stream = source.streams.video[0]
+        ctx = stream.codec_context
+        assert {k: int(getattr(ctx, k)) for k in video.helper_pyav_video.OUTPUT_COLORS} == video.helper_pyav_video.OUTPUT_COLORS
+        frame = next(source.decode(video=0))
+        planes = frame.reformat(format="yuv420p").to_ndarray()
+    # BT.601 limited range of (200, 40, 160); BT.709 would give Y 87, Cb 165.
+    y, cb, cr = planes[:64].mean(), planes[64:80].mean(), planes[80:].mean()
+    assert abs(y - 103) <= 2 and abs(cb - 157) <= 2 and abs(cr - 190) <= 2
+
+
+def test_preview_transcode_keeps_the_source_colour_tags(video, tmp_path):
+    source = tmp_path / "source.mp4"
+    images = torch.full((3, 64, 64, 3), 0.5)
+    video.helper_pyav_video.encode_attempt(str(source), "MP4", "libx264", 64, 64, 24, 8, 20,
+                                           lambda: video._frame_arrays(images, 8, False))
+    preview = video.helper_pyav_video.transcode_preview(str(source), str(tmp_path / "preview.mp4"))
+    with av.open(preview) as output:
+        ctx = output.streams.video[0].codec_context
+        assert {k: int(getattr(ctx, k)) for k in video.helper_pyav_video.OUTPUT_COLORS} == video.helper_pyav_video.OUTPUT_COLORS

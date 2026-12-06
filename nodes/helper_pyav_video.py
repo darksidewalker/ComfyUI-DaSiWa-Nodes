@@ -13,6 +13,11 @@ from av.video.frame import PictureType
 
 FORMAT_NAMES = {"WebM": "webm", "MKV": "matroska", "MP4": "mp4", "Animated WebP": "webp", "Animated AVIF": "avif"}
 DEVICE_TYPES = {"_nvenc": "cuda", "_qsv": "qsv", "_amf": "amf", "_vaapi": "vaapi", "_videotoolbox": "videotoolbox"}
+# What PyAV's implicit RGB -> YUV conversion produces (swscale default: BT.601 matrix, limited range)
+# for sRGB-primaried pixels. Untagged, players guess the matrix from the frame size (BT.709 at HD),
+# which shifted the colours of every HD output; the tags make every player decode what was encoded.
+# Values are the FFmpeg AVCOL_* codes: primaries/transfer BT.709 (1), matrix SMPTE 170M (6), MPEG range (1).
+OUTPUT_COLORS = {"color_primaries": 1, "color_trc": 1, "colorspace": 6, "color_range": 1}
 
 
 def available_encoders():
@@ -107,6 +112,9 @@ def _configure_video_stream(container, encoder, width, height, frame_rate, bit_d
         )
         stream.pix_fmt = hardware_format or ("p010le" if bit_depth == 10 else "nv12")
         stream.codec_context.sw_format = "p010le" if bit_depth == 10 else "nv12"
+    # Callers that re-encode decoded YUV (Continuity assembly, transitions) overwrite these with the source's tags.
+    for key, value in OUTPUT_COLORS.items():
+        setattr(stream.codec_context, key, value)
     return stream
 
 
@@ -299,6 +307,9 @@ def transcode_preview(source, destination=None):
             video.height = input_video.height
             video.pix_fmt = "yuv420p"
             video.codec_context.gop_size = max(1, math.ceil(float(rate)))
+            # The preview carries the source's YUV unchanged, so it must carry its colour tags too.
+            for key in OUTPUT_COLORS:
+                setattr(video.codec_context, key, getattr(input_video.codec_context, key))
             audio = None
             if input_audio is not None:
                 audio_rate = input_audio.codec_context.sample_rate or 48000
