@@ -24,6 +24,13 @@ def start_sigmas(start):
     return (float(start), float(start) * SIGMAS_2[1] / SIGMAS_2[0], 0.0)
 # Landscape (width, height) as upstream RESOLUTIONS: 1080P/4K on whole latent patches (1088/2176 rows).
 TARGETS = {'1080P': (1920, 1088), '2K': (2560, 1440), '4K': (3840, 2176)}
+# 0.5.65 inserted temporal_chunking after spatial_tiling instead of appending it. ComfyUI restores
+# widgets_values by position, so in graphs saved on 0.5.64 or earlier every later value arrived one
+# slot too far right. js/h3_regenerate_widget_compat.js repairs that on load; the message covers
+# readers without that frontend (API-only clients, older ComfyUI).
+SHIFT_HINT = (' If this node came from a workflow saved on DaSiWa Nodes 0.5.64 or earlier: 0.5.65 '
+              'inserted "Temporal Chunking" before these options, so ComfyUI restored each later value '
+              'one slot too far. Correct the widgets and save the workflow.')
 
 
 def regenerate_size(width, height, target):
@@ -139,12 +146,12 @@ class DaSiWaH3HiResRegenerate:
         if isinstance(refine_start, bool) or not isinstance(refine_start, (int, float)) or not 0 <= refine_start <= SIGMAS[0]:
             raise ValueError(f'H3 Hi-Res Regenerate refine_start must be a finite number between 0 and {SIGMAS[0]}.')
         if isinstance(upscale_sharpness, bool) or not isinstance(upscale_sharpness, int) or not 1 <= upscale_sharpness <= 6:
-            raise ValueError('H3 Hi-Res Regenerate upscale_sharpness must be an integer between 1 and 6.')
+            raise ValueError(f'H3 Hi-Res Regenerate upscale_sharpness must be an integer between 1 and 6.{SHIFT_HINT}')
         # Fail before the LoRA load, like the other options; upscale() repeats the same checks.
         for name, value in (('temporal_join', temporal_join), ('tile_references', tile_references),
                             ('weight_residency', weight_residency)):
             if value not in LOW_VRAM_INPUTS[name][0]:
-                raise ValueError(f"H3 Hi-Res Regenerate {name} must be one of {', '.join(LOW_VRAM_INPUTS[name][0])}.")
+                raise ValueError(f"H3 Hi-Res Regenerate {name} must be one of {', '.join(LOW_VRAM_INPUTS[name][0])}.{SHIFT_HINT}")
         if not isinstance(tile_memory_estimate, bool):
             raise ValueError('H3 Hi-Res Regenerate tile_memory_estimate must be a boolean.')
         if isinstance(max_resident_gb, bool) or not isinstance(max_resident_gb, (int, float)) or not 0 <= max_resident_gb < float('inf'):

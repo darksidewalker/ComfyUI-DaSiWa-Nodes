@@ -246,3 +246,4 @@ lorainfo/
 !/tests/test_h3_derope_background.py
 !/tests/test_h3_regenerate.py
 !/tests/test_inpaint_border_mask.py
+!/tests/test_h3_regenerate_widget_abi.py
