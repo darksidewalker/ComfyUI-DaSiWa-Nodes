@@ -71,6 +71,7 @@ body:
         - "LLM Prompt Writer"
         - "DaSiWa Enhanced Video Combine"
         - "Seamless Loop"
+        - "DaSiWa RelayVSR Memory Saver"
         - "DaSiWa Inpaint Crop Prep"
         - "DaSiWa Inpaint Composite"
         - "MiniMaxH3 Director"
