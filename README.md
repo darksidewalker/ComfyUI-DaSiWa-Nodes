@@ -155,6 +155,14 @@ One `IMAGE` batch in, one `IMAGE` batch out. Choose native **RIFE / FILM** (defa
 
 [Usage, model compatibility and references →](docs/seamless_loop.md)
 
+### 🧠 RelayVSR Memory Saver
+
+A MODEL pass-through for ComfyUI's native RelayVSR graphs. Wired between the UNet loader and the KSampler it makes the keyframe model run in small chunks (`RELAY_WAN_CHUNK_TOKENS = 8192`, no cross-chunk keyframe cache), restoring the Core constants after every forward. Low-VRAM GPUs finish ×4 upscales instead of spilling into system RAM (lonecatone23's bench: 23.5 min → 118 s on 8 GB; 21 GB → 14.4 GB peak on a 32 GB card; output within 0.2/255 of native). Without the Core RelayVSR module the node degrades to a pure pass-through and logs once.
+
+*Credit: the chunking constants and benchmark are by **lonecatone23** ([LC Relay VSR Upscale](https://github.com/lonecatone23/ComfyUI_LC_MaskMaker_nodes), [article](https://civitai.red/articles/38504/rip-seedvr2-lc-relay-vsr-is-12x-to-22x-faster)).*
+
+[Usage and guarantees →](docs/relay_vsr_memory_saver.md)
+
 ### 🌀 MiniMax H3 De-rope
 
 Fixes H3's fast-motion smear after generation: the baseline latent's own jerk profile picks the hot spans, those frames are held, the slowed clip is re-rendered at partial denoise and the original clock is recovered by exact frame selection. Two nodes (*De-rope Prepare*, *De-rope Recover*), ported from MATLOWAI's MAINodes Motion Lab with bit-identical hold planning.

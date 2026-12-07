@@ -15,6 +15,7 @@ if __package__:
     from .nodes.nodes_inpaint import DaSiWa_InpaintCropPrep, DaSiWa_InpaintComposite
     from .nodes.nodes_enhanced_video_combine import DaSiWa_EnhancedVideoCombine
     from .nodes.nodes_seamless_loop import DaSiWa_SeamlessLoop
+    from .nodes.relay_vsr_memory_saver import DaSiWa_RelayVSRMemorySaver
     from .nodes.nodes_minimax_h3_director import MiniMaxH3Director
     from .nodes.nodes_minimax_h3_director_guide import MiniMaxH3DirectorGuide
     from .nodes.refmod_export import DaSiWaH3RefModExport
@@ -66,6 +67,7 @@ if __package__:
         "DaSiWa_LLMPromptWriter": DaSiWa_LLMPromptWriter,
         "DaSiWa_EnhancedVideoCombine": DaSiWa_EnhancedVideoCombine,
         "DaSiWa_SeamlessLoop": DaSiWa_SeamlessLoop,
+        "DaSiWa_RelayVSRMemorySaver": DaSiWa_RelayVSRMemorySaver,
         "DaSiWa_InpaintCropPrep": DaSiWa_InpaintCropPrep,
         "DaSiWa_InpaintComposite": DaSiWa_InpaintComposite,
         "MiniMaxH3Director": MiniMaxH3Director,
@@ -113,6 +115,7 @@ if __package__:
         "DaSiWa_LLMPromptWriter": "LLM Prompt Writer",
         "DaSiWa_EnhancedVideoCombine": "DaSiWa Enhanced Video Combine",
         "DaSiWa_SeamlessLoop": "Seamless Loop",
+        "DaSiWa_RelayVSRMemorySaver": "DaSiWa RelayVSR Memory Saver",
         "DaSiWa_InpaintCropPrep": "DaSiWa Inpaint Crop Prep",
         "DaSiWa_InpaintComposite": "DaSiWa Inpaint Composite",
         "MiniMaxH3Director": "MiniMaxH3 Director",
