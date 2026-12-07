@@ -247,3 +247,4 @@ lorainfo/
 !/tests/test_h3_regenerate.py
 !/tests/test_inpaint_border_mask.py
 !/tests/test_h3_regenerate_widget_abi.py
+!/tests/test_relay_vsr_memory_saver.py
