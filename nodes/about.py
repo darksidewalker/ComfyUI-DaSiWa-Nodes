@@ -7,7 +7,11 @@ import re
 from pathlib import Path
 
 from aiohttp import web
-from server import PromptServer
+
+try:
+    from ._routes import route_get
+except ImportError:  # standalone import without package context
+    from _routes import route_get
 
 _VERSION_RE = re.compile(r'^version\s*=\s*["\']([^"\']+)["\']', re.MULTILINE)
 
@@ -18,6 +22,6 @@ def _read_version() -> str:
     return match.group(1) if match else "unknown"
 
 
-@PromptServer.instance.routes.get("/dasiwa/version")
+@route_get("/dasiwa/version")
 async def dasiwa_version(request):
     return web.json_response({"version": _read_version()}, headers={"Cache-Control": "no-store"})

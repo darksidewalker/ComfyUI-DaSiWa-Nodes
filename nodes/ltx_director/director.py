@@ -17,8 +17,9 @@ import os
 import platform
 import folder_paths
 import comfy.model_management
-from server import PromptServer
 from aiohttp import web
+
+from .._routes import route_get, route_post
 
 from comfy_api.latest import io
 
@@ -69,7 +70,7 @@ GuideData = io.Custom("GUIDE_DATA")
 MotionGuideData = io.Custom("MOTION_GUIDE_DATA")
 
 # --- File Check Endpoint for Deduplication ---
-@PromptServer.instance.routes.get("/dasiwa_ltx_director_check_file")
+@route_get("/dasiwa_ltx_director_check_file")
 async def ltx_director_check_file(request):
     filename = request.query.get("filename", "")
     file_size = request.query.get("size", "")
@@ -276,7 +277,7 @@ def get_audio_peaks(audio_path):
         return None
 
 
-@PromptServer.instance.routes.get("/dasiwa_ltx_director_get_audio")
+@route_get("/dasiwa_ltx_director_get_audio")
 async def ltx_director_get_audio(request):
     filename = request.query.get("filename")
     if not filename:
@@ -326,7 +327,7 @@ async def ltx_director_get_audio(request):
     })
 
 
-@PromptServer.instance.routes.get("/dasiwa_ltx_director_open_folder")
+@route_get("/dasiwa_ltx_director_open_folder")
 async def ltx_director_open_folder(request):
     upload_dir = os.path.join(folder_paths.get_input_directory(), "whatdreamscost")
     os.makedirs(upload_dir, exist_ok=True)
@@ -351,7 +352,7 @@ def _read_and_write_file_chunk(file, file_path, mode):
 # --- LTX Director Chunked Video Upload Endpoint ---
 # Bypasses the 413 Payload Too Large error for large video files.
 # This endpoint is self-contained and independent of any other node.
-@PromptServer.instance.routes.post("/dasiwa_ltx_director_upload_chunk")
+@route_post("/dasiwa_ltx_director_upload_chunk")
 async def ltx_director_upload_chunk(request):
     post = await request.post()
     file = post.get("file")

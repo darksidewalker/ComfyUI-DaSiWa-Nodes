@@ -16,10 +16,10 @@ from PIL.PngImagePlugin import PngInfo
 import folder_paths
 try:
     from aiohttp import web
-    from server import PromptServer
+    from ._routes import route_get
 except ImportError:
     web = None
-    PromptServer = None
+    route_get = None
 try:
     from .helper_logging import log_dasiwa
     from .helper_batch_output import available_ram_bytes
@@ -81,8 +81,8 @@ def _preview_cache_path(source):
     return os.path.join(cache_dir, hashlib.sha256(identity).hexdigest() + ".mp4")
 
 
-if PromptServer is not None:
-    @PromptServer.instance.routes.get("/dasiwa/enhanced-video-preview")
+if route_get is not None:
+    @route_get("/dasiwa/enhanced-video-preview")
     async def enhanced_video_preview(request):
         """Transcode unsupported outputs to fragmented H.264 MP4 without a sidecar file."""
         source = _preview_source_path(

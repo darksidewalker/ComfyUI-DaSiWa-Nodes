@@ -9,7 +9,9 @@ from .store import LtxClipStore, safe_id
 def register_routes(server=None):
     if server is None:
         from server import PromptServer
-        server = PromptServer.instance
+        server = getattr(PromptServer, "instance", None)
+    if server is None:  # imported without a running ComfyUI server
+        return
     routes = server.routes
 
     @routes.get("/df_ltx_continuity/session/{session}")

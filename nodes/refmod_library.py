@@ -64,6 +64,8 @@ def refmod_details(name):
 
 
 def register_routes(server):
+    if server is None:  # imported without a running ComfyUI server
+        return
     import asyncio
     from aiohttp import web
 

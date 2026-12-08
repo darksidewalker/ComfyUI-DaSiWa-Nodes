@@ -14,9 +14,12 @@ import psutil
 try:
     from aiohttp import web
     from server import PromptServer
+    from ._routes import route_get, route_post
 except ImportError:
     PromptServer = None
     web = None
+    route_get = None
+    route_post = None
 
 
 UNKNOWN = None
@@ -546,8 +549,9 @@ class DaSiWaSystemMonitor:
 
     def _run(self):
         while not self._stop.is_set():
-            if PromptServer is not None:
-                PromptServer.instance.send_sync("dasiwa.system_monitor", self.snapshot())
+            instance = getattr(PromptServer, "instance", None)
+            if instance is not None:
+                instance.send_sync("dasiwa.system_monitor", self.snapshot())
             self._stop.wait(self.interval)
 
 
@@ -556,19 +560,19 @@ if PromptServer is not None:
     if _monitor_enabled():
         monitor.start()
 
-    @PromptServer.instance.routes.get("/dasiwa/system-monitor")
+    @route_get("/dasiwa/system-monitor")
     async def system_monitor_snapshot(request):
         if not monitor.running:
             return web.json_response({"error": "System Monitor is disabled."}, status=503)
         return web.json_response(monitor.snapshot())
 
-    @PromptServer.instance.routes.get("/dasiwa/system-monitor/gpus")
+    @route_get("/dasiwa/system-monitor/gpus")
     async def system_monitor_gpus(request):
         if not monitor.running:
             return web.json_response({"error": "System Monitor is disabled."}, status=503)
         return web.json_response(monitor.gpu_info())
 
-    @PromptServer.instance.routes.post("/dasiwa/system-monitor/enabled")
+    @route_post("/dasiwa/system-monitor/enabled")
     async def system_monitor_enabled(request):
         try:
             enabled = (await request.json()).get("enabled")

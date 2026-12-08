@@ -8,9 +8,10 @@ from typing import Any
 
 try:
     from aiohttp import web
-    from server import PromptServer
+    from ._routes import route_get, route_post
 except ImportError:
-    PromptServer = None
+    route_get = None
+    route_post = None
     web = None
 
 
@@ -262,8 +263,8 @@ class DaSiWa_WildcardPresetPromptBuilder:
         )
 
 
-if PromptServer is not None:
-    @PromptServer.instance.routes.get("/dasiwa/wildcard-preset-prompt-builder/library")
+if route_get is not None:
+    @route_get("/dasiwa/wildcard-preset-prompt-builder/library")
     async def wildcard_preset_library(request):
         try:
             return web.json_response({
@@ -272,7 +273,7 @@ if PromptServer is not None:
         except (OSError, ValueError, json.JSONDecodeError) as error:
             return web.json_response({"error": str(error)}, status=500)
 
-    @PromptServer.instance.routes.post("/dasiwa/wildcard-preset-prompt-builder/build")
+    @route_post("/dasiwa/wildcard-preset-prompt-builder/build")
     async def wildcard_preset_build(request):
         """Resolve the node's inputs outside the graph, e.g. to seed an LLM prompt writer.
         With positive_input/negative_input templates plus variables_json/variable_selections
