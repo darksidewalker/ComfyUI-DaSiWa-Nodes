@@ -2,7 +2,7 @@
 
 Credit: the chunking constants (8192 tokens, no cross-chunk keyframe cache) and the benchmark
 behind them are by **lonecatone23** — the *LC Relay VSR Upscale* node (`ComfyUI_LC_MaskMaker_nodes`)
-and the article *"R.I.P. SeedVR2 \ud83e\udee6 LC Relay VSR is 12x to 22x Faster"*
+and the article *"R.I.P. SeedVR2 🪦 LC Relay VSR is 12x to 22x Faster"*
 (civitai.red/articles/38504), which measured them against the native nodes and SeedVR2.
 
 ComfyUI 0.44 shipped native RelayVSR support (``comfy/ldm/wan/model_vsr.py``) with two module
