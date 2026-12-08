@@ -102,6 +102,41 @@ def test_decorators_are_no_ops_without_instance():
         sys.modules.pop("server", None)
 
 
+def test_registers_on_the_server_live_at_decoration_time():
+    # 0.5.74-0.5.76: _routes bound PromptServer at import, so a route module
+    # (re)imported after ``server`` changed registered on the stale server and
+    # the route answered 404 (wildcard build/variables CI failures).
+    old_server, old_registered = _stub_server(with_instance=True)
+    sys.modules["server"] = old_server
+    try:
+        routes = _load_routes_module()
+        new_server, new_registered = _stub_server(with_instance=True)
+        sys.modules["server"] = new_server
+
+        @routes.route_post("/dasiwa/test")
+        def handler():
+            return "ok"
+
+        assert old_registered == []
+        assert [(m, p) for m, p, _ in new_registered] == [("post", "/dasiwa/test")]
+    finally:
+        sys.modules.pop("server", None)
+
+
+def test_helper_imports_and_no_ops_without_server_module(monkeypatch):
+    # No importable ``server`` at all (plain ``python -c "import ..."``).
+    monkeypatch.delitem(sys.modules, "server", raising=False)
+    monkeypatch.setattr(sys, "path", [p for p in sys.path if not (Path(p) / "server.py").exists()])
+    routes = _load_routes_module()
+
+    @routes.route_get("/dasiwa/test")
+    def handler():
+        return "ok"
+
+    assert handler() == "ok"
+    assert "server" not in sys.modules
+
+
 def test_no_route_module_registers_bare_instance_at_import():
     # Every module that registers routes must go through _routes (or an
     # explicit guard) — a bare module-level ``@PromptServer.instance.routes``
