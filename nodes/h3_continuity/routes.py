@@ -8,7 +8,9 @@ from .video_source import prepare_video, read_manifest, manifest_dir
 def register_routes(server=None):
     if server is None:
         from server import PromptServer
-        server = PromptServer.instance
+        server = getattr(PromptServer, "instance", None)
+    if server is None:  # imported without a running ComfyUI server
+        return
     routes = server.routes
 
     @routes.get("/df_h3_continuity/assembly/media-info")

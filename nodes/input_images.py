@@ -18,11 +18,11 @@ IMAGE_EXTENSIONS = {
 try:
     import folder_paths
     from aiohttp import web
-    from server import PromptServer
+    from ._routes import route_get
 except ImportError:
     folder_paths = None
     web = None
-    PromptServer = None
+    route_get = None
 
 
 def list_input_images():
@@ -52,10 +52,10 @@ def list_input_images():
 
 def register_routes():
     """Register the listing route on the running ComfyUI server, if present."""
-    if PromptServer is None or web is None:
+    if route_get is None or web is None:
         return
 
-    @PromptServer.instance.routes.get("/dasiwa/input-images")
+    @route_get("/dasiwa/input-images")
     async def dasiwa_input_images(request):
         return web.json_response({"images": list_input_images()})
 

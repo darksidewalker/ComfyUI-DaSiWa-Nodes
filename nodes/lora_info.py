@@ -14,7 +14,11 @@ from pathlib import Path, PureWindowsPath
 
 import folder_paths
 import aiohttp
-from server import PromptServer
+
+try:
+    from ._routes import route_get
+except ImportError:  # standalone import without package context
+    from _routes import route_get
 
 CHUNK_SIZE = 128 * 1024
 CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lorainfo")
@@ -278,7 +282,7 @@ def _local_image_url(lora_name: str, path: str):
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
-@PromptServer.instance.routes.get("/dasiwa/ltx2/lorainfo")
+@route_get("/dasiwa/ltx2/lorainfo")
 async def lora_info(request):
     """LoRA info: sha256 + header metadata + cached/live Civitai data."""
     import asyncio
@@ -344,7 +348,7 @@ async def lora_info(request):
     return aiohttp.web.json_response({**info, "status": 200})
 
 
-@PromptServer.instance.routes.get("/dasiwa/ltx2/loraimg")
+@route_get("/dasiwa/ltx2/loraimg")
 async def lora_img(request):
     """Sidecar image next to the LoRA file (same basename, .jpg/.png/.jpeg/.webp)."""
     lora_name = request.rel_url.query.get("lora", "")

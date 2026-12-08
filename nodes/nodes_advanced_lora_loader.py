@@ -21,11 +21,14 @@ try:
 except (ImportError, AttributeError):
     from comfy.sd import load_lora_for_models as _load_lora
 from aiohttp import web
-from server import PromptServer
 try:
     from .helper_logging import log_dasiwa
 except ImportError:
     from helper_logging import log_dasiwa
+try:
+    from ._routes import route_get
+except ImportError:
+    from _routes import route_get
 
 NUM_SLOTS = 10
 MODEL_TYPE_BASIC = "Basic"
@@ -165,7 +168,7 @@ def _apply_slot(model, clip, lora_name, lora_str, vs, as_, model_type, use_cache
 
 
 # ── Key count endpoint ────────────────────────────────────────────────────────
-@PromptServer.instance.routes.get("/dasiwa/ltx2/keycounts")
+@route_get("/dasiwa/ltx2/keycounts")
 async def keycounts(request):
     """Return full-map or LTX-2.3 video/audio LoRA tensor counts."""
     lora_name = request.rel_url.query.get("lora", "")

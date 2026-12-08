@@ -24,7 +24,7 @@ if __package__:
     from .nodes.h3_continuity.assembly_node import DaSiWaH3ClipAssemble
     from .nodes.h3_continuity.transition import DaSiWaH3TransitionGuide, DaSiWaH3TransitionRender
     from .nodes.h3_continuity import routes as continuity_routes
-    continuity_routes.register_routes(PromptServer.instance)
+    continuity_routes.register_routes(getattr(PromptServer, "instance", None))
     from .nodes.nodes_minimax_h3_cache import MiniMaxH3Cache
     from .nodes.nodes_minimax_h3_tiled_upscale import DaSiWaH3TiledUpscale
     from .nodes.nodes_minimax_h3_regenerate import DaSiWaH3HiResRegenerate
@@ -32,7 +32,7 @@ if __package__:
     from .nodes.nodes_tiled_diffusion import DaSiWaTiledDiffusion
     from .nodes.ltx_continuity.nodes import DaSiWaLTXContinuityPrepare, DaSiWaLTXContinuityAppend, DaSiWaLTXContinuityPublish
     from .nodes.ltx_continuity import routes as ltx_continuity_routes
-    ltx_continuity_routes.register_routes(PromptServer.instance)
+    ltx_continuity_routes.register_routes(getattr(PromptServer, "instance", None))
     from .nodes.ltx_director.director import DaSiWaLTXDirector
     from .nodes.ltx_director.guide import DaSiWaLTXDirectorGuide, DaSiWaLTXDirectorCropGuides
 
@@ -43,7 +43,7 @@ if __package__:
     from .nodes import input_images  # registers /dasiwa/input-images route
     from .nodes import h3_forge  # registers /dasiwa/h3/forge routes
     from .nodes import refmod_library
-    refmod_library.register_routes(PromptServer.instance)
+    refmod_library.register_routes(getattr(PromptServer, "instance", None))
     from .nodes import lora_info  # registers /dasiwa/ltx2/lorainfo + /dasiwa/ltx2/loraimg
     from .nodes.helper_logging import log_startup_summary
 
