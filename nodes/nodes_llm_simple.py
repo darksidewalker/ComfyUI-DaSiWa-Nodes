@@ -23,6 +23,8 @@ WRITE_FOR = {
     "YuE2 Song Style": "promptforge_yue2_style",
     "YuE2 Lyrics": "promptforge_yue2_lyrics",
     "YuE2 Instrumental Style": "promptforge_yue2_instrumental",
+    "ACE Music Flash Description": "promptforge_ace_flash_description",
+    "ACE Music Flash Lyrics": "promptforge_ace_flash_lyrics",
 }
 
 # Room for a long prompt plus a thinking model's reasoning; the advanced
@@ -200,7 +202,7 @@ class DaSiWa_LLMPromptWriter:
         return {
             "required": {
                 "model": (model_choices(), {"description": "Models in ComfyUI/models/llm plus cached Ollama and OpenAI-compatible server models. Uses saved DaSiWa LLM server settings automatically in single-user mode; service environment values take priority. Discovery runs in the background; press R afterwards. A vision model can read connected images."}),
-                "write_for": (list(WRITE_FOR), {"default": "Anima", "description": "The image, video or music target. YuE2 Song Style and Instrumental Style return Style text; YuE2 Lyrics returns section-tagged sung words. Connect separate writers to separate YuE2 fields."}),
+                "write_for": (list(WRITE_FOR), {"default": "Anima", "description": "The image, video or music target. YuE2 Song Style and Instrumental Style return Style text; YuE2 Lyrics returns section-tagged sung words. ACE Music Flash Description returns the song brief the looped LM plans from; ACE Music Flash Lyrics returns section-tagged sung words. Connect separate writers to separate fields."}),
                 "start_with": ("STRING", {"default": "", "multiline": True, "placeholder": "Quality tags and LoRA trigger words go here. Always first, exactly as typed.", "description": "Quality tags, LoRA trigger words or anything else that must lead the prompt. Put at the very top exactly as typed; the model never sees or changes it."}),
                 "idea": ("STRING", {"default": "", "multiline": True, "placeholder": "Write your idea here", "description": "Your visual or musical idea. For YuE2 include genre, voice, language, tempo and instruments for Style, or theme, language and supplied lines for Lyrics."}),
                 "style": ([NO_STYLE, *load_styles()], {"default": NO_STYLE, "description": "A visual look to carry through image/video prompts. Tag models get tags, prose models a description. Ignored for YuE2; describe the musical style in idea instead. None adds nothing."}),

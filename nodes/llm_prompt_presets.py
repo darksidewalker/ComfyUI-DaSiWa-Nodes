@@ -18,6 +18,8 @@ _SKILL_PRESETS = {
     "promptforge_yue2_style": "yue2_style",
     "promptforge_yue2_lyrics": "yue2_lyrics",
     "promptforge_yue2_instrumental": "yue2_instrumental",
+    "promptforge_ace_flash_description": "ace_flash_description",
+    "promptforge_ace_flash_lyrics": "ace_flash_lyrics",
 }
 
 
