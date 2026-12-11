@@ -11,11 +11,13 @@ the standard library); the nodes below are the ComfyUI face: a loader that owns
 the models and a generator that drives the streaming window loop.
 """
 
+import json
 import os
 import random
 from pathlib import Path
 
 import torch
+from safetensors.torch import save_file
 
 from .ace_flash.audio_decoder import AceMusicFlashAudioDecoder
 from .ace_flash.dit import AceMusicFlashDiT
@@ -70,6 +72,10 @@ def _device():
 
 def load_bundle(models_dir: str) -> dict:
     path = resolve_models_dir(models_dir)
+    return _bundle_at(path)
+
+
+def _bundle_at(path: Path) -> dict:
     key = str(path)
     bundle = _BUNDLES.get(key)
     if bundle is not None:
@@ -84,18 +90,58 @@ def load_bundle(models_dir: str) -> dict:
     return bundle
 
 
+def load_from_checkpoint(ckpt_path: Path) -> dict:
+    """Unpack a bundled checkpoint into its component folders once, then load it."""
+    cache = ckpt_path.with_suffix(".extracted")
+    if not (cache / "lm/config.json").is_file():
+        from safetensors import safe_open
+
+        cache.mkdir(parents=True, exist_ok=True)
+        groups = {"lm": {}, "lm/loop": {}, "dit": {}, "decoder": {}, "drafter": {}}
+        with safe_open(str(ckpt_path), framework="pt", metadata=True) as handle:
+            metadata = handle.metadata() or {}
+            configs = json.loads(metadata.get("configs", "{}"))
+            for key in handle.keys():
+                component, _, rest = key.partition(".")
+                if component == "lm":
+                    if rest.startswith("loop."):
+                        groups["lm/loop"][rest[len("loop."):]] = handle.get_tensor(key)
+                    else:
+                        groups["lm"][rest] = handle.get_tensor(key)
+                elif component in groups:
+                    groups[component][rest] = handle.get_tensor(key)
+        names = {"lm": "model.safetensors", "lm/loop": "weights.safetensors", "dit": "weights.safetensors",
+                 "decoder": "weights.safetensors", "drafter": "model.safetensors"}
+        for group, tensors in groups.items():
+            if not tensors:
+                continue
+            target = cache / group
+            target.mkdir(parents=True, exist_ok=True)
+            save_file(tensors, str(target / names[group]))
+        for relative, text in configs.items():
+            target = cache / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text)
+    return _bundle_at(cache)
+
+
 class DaSiWa_AceMusicFlashLoader:
     """Loads the ACE Music Flash language model, DiT and decoder from one folder."""
 
     @classmethod
     def INPUT_TYPES(cls):
+        import folder_paths
+
         return {
             "required": {
+                "ckpt_name": (["", *folder_paths.get_filename_list("checkpoints")],
+                              {"default": "",
+                               "tooltip": "Bundled ACE Music Flash checkpoint, or empty to use the folder below."}),
                 "models_dir": (
                     "STRING",
                     {"default": "ace-music-flash",
                      "tooltip": "Folder with lm/, dit/ and decoder/ (absolute, or relative to ACE_MUSIC_MODELS_ROOT)."},
-                )
+                ),
             }
         }
 
@@ -105,7 +151,14 @@ class DaSiWa_AceMusicFlashLoader:
     CATEGORY = "audio"
     DESCRIPTION = "Loads ACE Music V1 Flash (looped LM + DiT + decoder) for in-process generation."
 
-    def load(self, models_dir):
+    def load(self, models_dir, ckpt_name):
+        if ckpt_name:
+            import folder_paths
+
+            path = folder_paths.get_full_path("checkpoints", ckpt_name)
+            if not path:
+                raise RuntimeError(f"Checkpoint {ckpt_name!r} is not in the checkpoints folder.")
+            return (load_from_checkpoint(Path(path)),)
         return (load_bundle(models_dir),)
 
 
