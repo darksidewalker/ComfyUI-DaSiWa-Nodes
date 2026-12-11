@@ -148,3 +148,24 @@ def test_load_from_checkpoint_unpacks_the_bundle(tmp_path, monkeypatch):
     ckpt.unlink()
     assert flash.load_from_checkpoint(ckpt)["path"] == cache
     assert calls == [cache]
+
+
+def test_bundle_builds_the_lm_with_a_precision_name(tmp_path, monkeypatch):
+    # _bundle_at used to hand the LM a torch dtype object; its contract is a
+    # precision name resolved through SAMPLES (KeyError: torch.bfloat16 before).
+    from nodes.ace_flash.lm_runtime import SAMPLES
+
+    seen = {}
+
+    class _Any:
+        def __init__(self, folder, device=None, dtype=None, **kwargs):
+            seen[Path(folder).name] = (device, dtype)
+
+    monkeypatch.setattr(flash, "AceMusicFlashTransformersLM", _Any)
+    monkeypatch.setattr(flash, "AceMusicFlashDiT", _Any)
+    monkeypatch.setattr(flash, "AceMusicFlashAudioDecoder", _Any)
+    bundle = flash._bundle_at(tmp_path)
+    device, dtype = seen["lm"]
+    assert dtype in SAMPLES
+    assert (dtype == "bfloat16") == (device.type == "cuda")
+    assert bundle["path"] == tmp_path

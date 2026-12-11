@@ -81,7 +81,8 @@ def _bundle_at(path: Path) -> dict:
     if bundle is not None:
         return bundle
     device = _device()
-    dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+    # The LM names its precision (SAMPLES lookup in lm_runtime); DiT/decoder only take the device.
+    dtype = "bfloat16" if device.type == "cuda" else "float32"
     lm = AceMusicFlashTransformersLM(path / "lm", device=device, dtype=dtype)
     dit = AceMusicFlashDiT(path / "dit", device=device)
     decoder = AceMusicFlashAudioDecoder(path / "decoder", device=device)
