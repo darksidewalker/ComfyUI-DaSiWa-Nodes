@@ -98,7 +98,7 @@ def load_from_checkpoint(ckpt_path: Path) -> dict:
 
         cache.mkdir(parents=True, exist_ok=True)
         groups = {"lm": {}, "lm/loop": {}, "dit": {}, "decoder": {}, "drafter": {}}
-        with safe_open(str(ckpt_path), framework="pt", metadata=True) as handle:
+        with safe_open(str(ckpt_path), framework="pt") as handle:
             metadata = handle.metadata() or {}
             configs = json.loads(metadata.get("configs", "{}"))
             for key in handle.keys():
