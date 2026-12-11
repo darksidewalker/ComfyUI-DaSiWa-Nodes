@@ -285,6 +285,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.5.79 | 12-12 | New: the Flash loader takes a bundled checkpoint (`ckpt_name` from the checkpoints folder) and unpacks it into its component folders once; `tools/make_ace_flash_checkpoint.py` builds the bundle from the released folders |
 | 0.5.78 | 12-12 | New: ACE Music V1 Flash runs in-process — `DaSiWa_AceMusicFlashLoader` + `DaSiWa_AceMusicFlashGenerate` port the reference's portable backend (looped Qwen3.5 LM, 2B DiT, convolutional decoder) into `nodes/ace_flash/`; two Prompt Writer dialects; CI green |
 | 0.5.77 | 12-08 | Fix: `nodes/_routes.py` resolves the live server at decoration time instead of pinning it at import (stale-server 404s in the wildcard route tests since 0.5.74); CI green |
 | 0.5.76 | 12-08 | Fix #106: the RelayVSR Memory Saver docstring's surrogate-pair emoji escape broke the whole pack import on Python 3.13+; new Python-portability gate (CI matrix 3.10–3.14) |
