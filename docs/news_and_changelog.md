@@ -285,6 +285,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.5.78 | 12-12 | New: ACE Music V1 Flash runs in-process — `DaSiWa_AceMusicFlashLoader` + `DaSiWa_AceMusicFlashGenerate` port the reference's portable backend (looped Qwen3.5 LM, 2B DiT, convolutional decoder) into `nodes/ace_flash/`; two Prompt Writer dialects; CI green |
 | 0.5.77 | 12-08 | Fix: `nodes/_routes.py` resolves the live server at decoration time instead of pinning it at import (stale-server 404s in the wildcard route tests since 0.5.74); CI green |
 | 0.5.76 | 12-08 | Fix #106: the RelayVSR Memory Saver docstring's surrogate-pair emoji escape broke the whole pack import on Python 3.13+; new Python-portability gate (CI matrix 3.10–3.14) |
 | 0.5.75 | 12-08 | Fix: startup logging reconfigures the live stdout/stderr (ComfyUI's LogInterceptor wrapper kept print() on cp1252) plus a replace-encoding fallback — the 🐈 banner no longer kills the whole pack import on de-DE Windows consoles |
@@ -479,6 +480,10 @@ Patch Comfy Kitchen Attention was retired in **0.4.68**; the entries below descr
 
 - **08-29:** **PDD compatibility:** the node detects the live `FinalLayer.forward` signature at patch time and passes the ComfyUI 0.34+ PDD sigma-schedule arguments, so the PDD LoRA head bank works with cache enabled. **Per-token masks:** honors `denoise_mask` / `audio_denoise_mask` exactly like Core — mixed masks run masked rows at their own strength via per-row `rows_to_mod_index` modulation; absent or uniform masks collapse to the scalar path, byte-identical to the previous behaviour. **Spectrum patch artifact:** `patches/comfyui-spectrum-minimax-h3-pdd.patch` for xmarre's ComfyUI-Spectrum-MiniMax-H3 v0.2.20, which silently degrades on the PDD signature.
 - **08-16:** both nodes added: an approximate, model-scoped whole-block-stack residual cache (relative-L1 threshold sampling, 15–90% sampling window, bounded cache hits, auto/CUDA/CPU storage) and a one-input INT8-attention model patch; both are model-clone patches and chain in either order.
+
+### ACE Music Flash (v1)
+
+In-process ACE Music V1 Flash generation. `DaSiWa_AceMusicFlashLoader` loads the looped Qwen3.5 language model (Transformers baseline), the 2B flow-matching DiT and the convolutional decoder from one released weight folder (`lm/`, `dit/`, `decoder/`, optional `drafter/`); `DaSiWa_AceMusicFlashGenerate` runs the whole chain in this process with the reference's streaming window geometry and returns 48 kHz stereo AUDIO for `SaveAudioAdvanced`. The ported modules live in `nodes/ace_flash/` (Apache-2.0, ACE-Music/ACE-Music-V1-Flash; loguru replaced by the standard library). Writer dialects: `ACE Music Flash Description` and `ACE Music Flash Lyrics`.
 
 ### H3 Prompt Forge
 
