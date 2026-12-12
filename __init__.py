@@ -45,7 +45,6 @@ if __package__:
     from .nodes import refmod_library
     refmod_library.register_routes(getattr(PromptServer, "instance", None))
     from .nodes import lora_info  # registers /dasiwa/ltx2/lorainfo + /dasiwa/ltx2/loraimg
-    from .nodes.nodes_ace_flash import DaSiWa_AceMusicFlashLoader, DaSiWa_AceMusicFlashGenerate
     from .nodes.helper_logging import log_startup_summary
 
     NODE_CLASS_MAPPINGS = {
@@ -93,8 +92,6 @@ if __package__:
         "DaSiWaLTXDirector": DaSiWaLTXDirector,
         "DaSiWaLTXDirectorGuide": DaSiWaLTXDirectorGuide,
         "DaSiWaLTXDirectorCropGuides": DaSiWaLTXDirectorCropGuides,
-        "DaSiWa_AceMusicFlashLoader": DaSiWa_AceMusicFlashLoader,
-        "DaSiWa_AceMusicFlashGenerate": DaSiWa_AceMusicFlashGenerate,
 
     }
 
@@ -112,8 +109,6 @@ if __package__:
         "DaSiWa_Watermark": "DaSiWa Watermark Overlay",
         "DaSiWa_RandomStringPicker": "DaSiWa Random String Picker",
         "DaSiWa_SeedControl": "Seed Control",
-        "DaSiWa_AceMusicFlashLoader": "ACE Music Flash Loader",
-        "DaSiWa_AceMusicFlashGenerate": "ACE Music Flash Generate",
         "DaSiWa_WildcardPresetPromptBuilder": "DaSiWa Wildcard & Preset Prompt Builder",
         "DaSiWa_LLMModelSelector": "DaSiWa LLM Model Selector (Advanced)",
         "DaSiWa_LLMAnalyze": "DaSiWa LLM Analyze (Advanced)",
