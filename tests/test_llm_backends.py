@@ -378,6 +378,76 @@ def test_openai_workflow_limit_key_and_usage(monkeypatch):
     assert sent[0][4] == {"Authorization":"Bearer secret"}
 
 
+@pytest.mark.parametrize("model", ["grok-4.7", "grok-12.3-fast", "x-ai/grok-4.20-0309-reasoning"])
+def test_versioned_grok_skips_unsupported_fields_on_first_request(monkeypatch, model):
+    monkeypatch.setattr(backend, "_chat_rejection_cache_dir", lambda: None)
+    sent = capture_lines(monkeypatch, ["data: [DONE]"])
+    backend.OpenAICompatible("https://example.test").chat(
+        model, "sys", "idea", [], {"temperature": 0.4, "top_p": 0.9}, 8192, 60, seed=42)
+    assert len(sent) == 1
+    payload = sent[0][1]
+    assert "presence_penalty" not in payload
+    assert "chat_template_kwargs" not in payload
+    assert payload["model"] == model
+    assert payload["temperature"] == 0.4 and payload["top_p"] == 0.9
+    assert payload["seed"] == 42 and payload["stream_options"] == {"include_usage": True}
+
+
+def test_openai_retries_rejected_options_and_remembers_them(monkeypatch, tmp_path):
+    monkeypatch.setattr(backend, "_chat_rejection_cache_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(backend, "_rejected_chat_params", {})
+    sent = []
+
+    def lines(url, payload, timeout, cancel, headers):
+        sent.append(payload.copy())
+        if url == "https://example.test/v1/chat/completions" and payload["model"] == "served":
+            if "presence_penalty" in payload:
+                body = b'{"code":"invalid-argument","error":"Model served does not support parameter presencePenalty."}'
+                raise backend.urlerror.HTTPError(url, 400, "Bad Request", {}, io.BytesIO(body))
+            if "seed" in payload:
+                body = b'{"error":{"code":"unsupported_parameter","param":"seed","message":"Unsupported field."}}'
+                raise backend.urlerror.HTTPError(url, 422, "Unprocessable Entity", {}, io.BytesIO(body))
+        yield 'data: {"choices":[{"delta":{"content":"done"}}]}'
+
+    monkeypatch.setattr(backend, "_stream_lines", lines)
+
+    def chat(url, model):
+        return backend.OpenAICompatible(url).chat(
+            model, "sys", "idea", ["picture"], {}, 8192, 60, seed=42)[0]
+
+    assert chat("https://example.test", "served") == "done"
+    first, second, third = sent
+    assert second == {key: value for key, value in first.items() if key != "presence_penalty"}
+    assert third == {key: value for key, value in second.items() if key != "seed"}
+
+    backend._rejected_chat_params.clear()
+    assert chat("https://example.test/v1", "served") == "done"
+    assert sent[3:] == [third]
+    assert chat("https://example.test", "another-model") == "done"
+    assert chat("https://another.test", "served") == "done"
+    assert all("presence_penalty" in payload and "seed" in payload for payload in sent[4:])
+
+
+@pytest.mark.parametrize("body", [
+    b'{"error":"Context length exceeded."}',
+    b'{"error":"Unsupported parameter: messages."}',
+    b'{"error":"Unsupported parameter: stream_options.some_field."}',
+])
+def test_openai_preserves_errors_when_no_optional_field_can_be_removed(monkeypatch, body):
+    monkeypatch.setattr(backend, "_chat_rejection_cache_dir", lambda: None)
+    calls = []
+
+    def lines(url, payload, timeout, cancel, headers):
+        calls.append(payload)
+        raise backend.urlerror.HTTPError(url, 400, "Bad Request", {}, io.BytesIO(body))
+
+    monkeypatch.setattr(backend, "_stream_lines", lines)
+    with pytest.raises(backend.urlerror.HTTPError) as error:
+        backend.OpenAICompatible("https://example.test").chat("served", "sys", "idea", [], {}, 8192, 60)
+    assert error.value.read() == body
+    assert len(calls) == 1
+
+
 def test_director_ollama_defaults_are_unchanged(monkeypatch):
     sent = capture_lines(monkeypatch, ['{"done":true}'])
     backend.Ollama("http://trusted").chat("m", "s", "u", [], {}, 8192, 60)
