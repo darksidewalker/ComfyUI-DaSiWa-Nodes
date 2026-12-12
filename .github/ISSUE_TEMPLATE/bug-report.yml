@@ -65,8 +65,6 @@ body:
         - "DaSiWa Watermark Overlay"
         - "DaSiWa Random String Picker"
         - "Seed Control"
-        - "ACE Music Flash Loader"
-        - "ACE Music Flash Generate"
         - "DaSiWa Wildcard & Preset Prompt Builder"
         - "DaSiWa LLM Model Selector (Advanced)"
         - "DaSiWa LLM Analyze (Advanced)"
