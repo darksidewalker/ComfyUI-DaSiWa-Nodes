@@ -1,6 +1,7 @@
 """Shared Forge model transports, independent of workflow nodes."""
 
 import base64
+import hashlib
 import io
 import json
 import os
@@ -474,6 +475,75 @@ class Ollama:
         return "".join(parts), stats
 
 
+_VERSIONED_GROK = re.compile(r"grok-[0-9]+\..+", re.IGNORECASE)
+_CHAT_REQUIRED = {"model", "messages", "stream"}
+_PARAMETER_REJECTION = re.compile(
+    r"(?:does not support parameter\s+|(?:unsupported|unknown|unrecognized|invalid) "
+    r"parameter\s*:?\s*)[\s'\"`]*([a-z][a-z0-9_]*)\b(?!\.[a-z0-9_]|\[)",
+    re.IGNORECASE,
+)
+_rejected_chat_params = {}
+_rejected_chat_lock = threading.Lock()
+
+
+def _chat_rejection_cache_dir():
+    try:
+        import folder_paths
+        return os.path.join(folder_paths.get_user_directory(), "dasiwa-chat-parameters")
+    except (ImportError, AttributeError, OSError):
+        return None
+
+
+def _chat_rejections(api, model, rejected=None):
+    """Remember optional fields per endpoint and model, with best-effort disk storage."""
+    root = _chat_rejection_cache_dir()
+    key = hashlib.sha256(json.dumps([api, model]).encode()).hexdigest()
+    directory = os.path.join(root, key) if root else None
+    with _rejected_chat_lock:
+        params = _rejected_chat_params.setdefault((root, key), set())
+        if directory:
+            try:
+                params.update(os.listdir(directory))
+            except OSError:
+                pass
+        if rejected and rejected not in params:
+            params.add(rejected)
+            if directory:
+                # Each field has its own marker, so processes can learn independently.
+                try:
+                    os.makedirs(directory, exist_ok=True)
+                    with open(os.path.join(directory, rejected), "x", encoding="utf-8"):
+                        pass
+                except OSError:
+                    pass
+        return params - _CHAT_REQUIRED
+
+
+def _rejected_chat_parameter(body, payload):
+    """Read explicit parameter rejections from OpenAI-style or plain error bodies."""
+    message = body.decode("utf-8", "replace")
+    param = None
+    try:
+        detail = json.loads(message)
+    except ValueError:
+        detail = None
+    if isinstance(detail, dict):
+        detail = detail.get("error", detail)
+        if isinstance(detail, dict):
+            if detail.get("code") in (
+                    "unsupported_parameter", "unknown_parameter", "unrecognized_parameter", "invalid_parameter"):
+                param = detail.get("param")
+            detail = detail.get("message")
+        message = detail if isinstance(detail, str) else ""
+    if not isinstance(param, str):
+        match = _PARAMETER_REJECTION.search(message)
+        param = match[1] if match else ""
+    # Some gateways report the upstream camelCase name for our snake_case field.
+    normalized = param.replace("_", "").casefold()
+    return next((key for key in payload if key not in _CHAT_REQUIRED
+                 and key.replace("_", "").casefold() == normalized), None)
+
+
 class OpenAICompatible:
     kind = "openai"
 
@@ -509,6 +579,31 @@ class OpenAICompatible:
         except Exception:
             return False
 
+    def _chat_lines(self, name, payload, timeout, cancel):
+        url = self.api + "/chat/completions"
+        for param in _chat_rejections(self.api, name):
+            payload.pop(param, None)
+        while True:
+            started = False
+            try:
+                for line in _stream_lines(url, payload, timeout, cancel, self.headers):
+                    started = True
+                    yield line
+                return
+            except urlerror.HTTPError as exc:
+                if started or exc.code not in (400, 422) or exc.fp is None:
+                    raise
+                with exc:
+                    body = exc.read()
+                rejected = _rejected_chat_parameter(body, payload)
+                if rejected is None:
+                    # Forge callers still need the original body for their error mapping.
+                    raise urlerror.HTTPError(exc.url, exc.code, exc.msg, exc.headers, io.BytesIO(body)) from None
+                _chat_rejections(self.api, name, rejected)
+                if cancel is not None and cancel.is_set():
+                    raise ForgeError("cancelled", CANCELLED)
+                payload = {key: value for key, value in payload.items() if key != rejected}
+
     def chat(self, name, system, user, images_b64, sampling, num_ctx, timeout, cancel=None,
              *, max_tokens=NUM_PREDICT, keep_alive=0, seed=-1, repetition_penalty=1.0):
         content = user
@@ -528,7 +623,10 @@ class OpenAICompatible:
         }
         if seed >= 0:
             payload["seed"] = seed
-        for line in _stream_lines(self.api + "/chat/completions", payload, timeout, cancel, self.headers):
+        if _VERSIONED_GROK.fullmatch(name.rsplit("/", 1)[-1]):
+            # xAI rejects presence penalties and does not expose llama.cpp's template controls.
+            del payload["presence_penalty"], payload["chat_template_kwargs"]
+        for line in self._chat_lines(name, payload, timeout, cancel):
             if not line.startswith("data:"):
                 continue
             data = line[5:].strip()
