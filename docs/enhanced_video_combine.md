@@ -46,6 +46,8 @@ H.265 / HEVC is excluded from Auto and must be chosen explicitly.
 
 Within a codec, the node tries hardware encoders first (NVIDIA NVENC, Intel QSV, AMD AMF, VAAPI) followed by the supported software encoder. This is a runtime test, not just an encoder-list check, so an advertised but unusable host encoder falls back safely.
 
+Under **Settings › DaSiWa › Hardware Video Encoding**, turn off **Enable NVIDIA NVENC (NVIDIA Video Encoder)** or **Enable AMD AMF (Advanced Media Framework)** to skip that encoder family for new videos and animated AVIFs. Both are enabled by default. Enhanced Video Combine reads these preferences from ComfyUI's default profile and can still use other hardware encoders or fall back to software.
+
 Selecting a specific codec keeps that codec preference, but still uses its hardware-to-software encoder fallback.
 
 ### Container
