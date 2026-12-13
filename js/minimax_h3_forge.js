@@ -24,7 +24,7 @@ app.registerExtension({
     { id: SETTING_OLLAMA, category: ["DaSiWa", SECTION, "Ollama address"], name: "Ollama address", type: "text", defaultValue: "", tooltip: "Leave empty for Ollama on this computer (http://127.0.0.1:11434). Set it to use Ollama on another machine." + SHARED },
     { id: SETTING_OPENAI, category: ["DaSiWa", SECTION, "OpenAI-compatible server"], name: "OpenAI-compatible server address", type: "text", defaultValue: "", tooltip: "Optional: a llama.cpp server, llama-swap, LM Studio or koboldcpp, e.g. http://127.0.0.1:8080. Empty = off." + SHARED },
     { id: SETTING_OPENAI_KEY, category: ["DaSiWa", SECTION, "OpenAI-compatible API key"], name: "OpenAI-compatible API key", type: "text", defaultValue: "", tooltip: "Only if that server asks for one (llama-server --api-key, llama-swap apiKeys, LM Studio with authentication). Sent only to the address above. Stored in ComfyUI's settings file like every other setting." },
-  ],
+  ].map(setting => ({ ...setting, sortOrder: 2 })),
 });
 function settingValue(id) {
   try { return app.extensionManager?.setting?.get(id) ?? app.ui?.settings?.getSettingValue(id) ?? ""; } catch { return ""; }

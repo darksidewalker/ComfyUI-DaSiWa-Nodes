@@ -118,6 +118,26 @@ function isHelpIconHit(node, pos) {
 
 app.registerExtension({
     name: "DaSiWa.EnhancedVideoCombinePreview",
+    settings: [
+        {
+            id: "DaSiWa.VideoEncoding.NVENC",
+            category: ["DaSiWa", "Hardware Video Encoding", "NVIDIA NVENC"],
+            name: "Enable NVIDIA NVENC (NVIDIA Video Encoder)",
+            type: "boolean",
+            defaultValue: true,
+            sortOrder: 1,
+            tooltip: "Allow Enhanced Video Combine to use NVIDIA's dedicated video encoder when available.",
+        },
+        {
+            id: "DaSiWa.VideoEncoding.AMF",
+            category: ["DaSiWa", "Hardware Video Encoding", "AMD AMF"],
+            name: "Enable AMD AMF (Advanced Media Framework)",
+            type: "boolean",
+            defaultValue: true,
+            sortOrder: 1,
+            tooltip: "Allow Enhanced Video Combine to use AMD's hardware video encoder when available.",
+        },
+    ],
     async beforeRegisterNodeDef(nodeType, nodeData) {
         if (nodeData.name !== NODE_NAME) return;
 
