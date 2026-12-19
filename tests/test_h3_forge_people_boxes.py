@@ -162,5 +162,5 @@ def test_find_people_refuses_a_model_that_cannot_see(picture, monkeypatch):
     monkeypatch.setattr(forge, "backends", lambda settings: {"ollama": model})
     with pytest.raises(ForgeError) as err:
         forge.find_people({"model": "ollama:text-only", "path": "band.png"}, str(picture))
-    assert err.value.code == "no_vision" and "Add character" in err.value.message
+    assert err.value.code == "no_vision" and "Add person" in err.value.message
     assert not model.calls

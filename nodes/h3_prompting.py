@@ -685,6 +685,23 @@ def picture_who(ref):
     return out or from_label
 
 
+# The person's names for the people: the apps label them "Subject 1", "Subject
+# 2" (DEAS 0.4.12, node pack 0.5.82); briefs written before say "Character 1".
+# Both name the same person, by their label number - never the cast tag, which
+# skips numbers nobody is labelled with. The writer and the reader keep being
+# told "Character N", so the prompts they get are the same as before; a tag
+# (<Subject 2>) is never touched.
+_SUBJECT_NAME = re.compile(r"(?<![<\w])subject\s*#?\s*(\d+)\b(?!\s*>)", re.I)
+
+
+def brief_names(brief):
+    """"Subject 2" -> "Character 2", so both spellings read the same; a
+    <Subject 2> tag stays as written."""
+    if brief is None:
+        return brief
+    return _SUBJECT_NAME.sub(lambda m: f"Character {int(m.group(1))}", str(brief))
+
+
 def framed_brief(brief, references, mode):
     """I2VA, FL2VA and L2VA: "Character 1" becomes who the frame's Who's in it
     buttons say that is - "the character in front in the first frame".
@@ -696,6 +713,7 @@ def framed_brief(brief, references, mode):
     places are left as written."""
     if mode not in ("I2VA", "FL2VA", "L2VA"):
         return brief
+    brief = brief_names(brief)
     phrase = {}
     for i, ref in enumerate(_images(references)):
         boxed = boxes_of(ref)
@@ -824,15 +842,16 @@ def _shown_in(s):
 
 
 def easy_brief(brief, cast):
-    """"Character 2" -> <Subject 2>, "the place" -> the place's tag, "picture 3"
-    -> <Picture 3>. Only what the cast has; a bare "place" ("takes place") stays."""
+    """"Character 2" or "Subject 2" -> that person's tag, "the place" -> the
+    place's tag, "picture 3" -> <Picture 3>. Only what the cast has; a bare
+    "place" ("takes place") stays, and so does a tag already written."""
     by_number = {s["number"]: s["tag"] for s in cast["subjects"] if s["kind"] == "character"}
     place = next((s["tag"] for s in cast["subjects"] if s["kind"] == "place"), None)
     last = max([p for s in cast["subjects"] for p in s["pictures"]]
                + [p["picture"] for s in cast["subjects"] for p in s.get("placements", [])]
                + [f["picture"] for f in cast["frames"] + cast["uses"]] + [0])
     text = re.sub(r"\b(?:character|char)\s*#?\s*(\d+)\b",
-                  lambda m: by_number.get(int(m.group(1)), m.group(0)), str(brief), flags=re.I)
+                  lambda m: by_number.get(int(m.group(1)), m.group(0)), brief_names(brief), flags=re.I)
     if place:
         text = re.sub(r"\bthe (?:place|scenery|location)\b", place, text, flags=re.I)
     return re.sub(r"(?<!<)\b(?:picture|pic|image)\s*#?\s*(\d+)\b(?!>)",
@@ -1120,7 +1139,7 @@ def easy_segments(cast, segments, description_targets=None, cards=None):
             definitions.append(define(f"{s['tag']} is the character {_shown_in(s)}", s["tag"], notes,
                                       "; keep their appearance exactly as the pictures show."))
             if every and not cited:
-                warnings.append(f"{s['name']} ({s['tag']}) is never named in a shot. Check detailed_description, or say in the idea what {s['name']} does.")
+                warnings.append(f"Subject {s['number']} ({s['tag']}) is never named in a shot. Check detailed_description, or say in the idea what Subject {s['number']} does.")
             where = _span(cited) or (_span(every) if every else "every shot")
             retention.append(f"{s['tag']} (appears in {where}): " + kept(notes, "their face, hair, build and outfit are retained in every shot.", s["tag"]))
         elif s["kind"] == "place":
