@@ -37,6 +37,10 @@ _ROLE_NOTE = {
     "custom": lambda l: f"custom — use {l} only as specified by its reference instructions",
     "keyframe": lambda l: f"keyframe — {l} IS a frame of the video: give it its own line in subject_definitions and retention_analysis, naming the shot and moment it anchors",
     "motion": lambda l: f"motion — {l} gives structure only: pacing, cuts, camera",
+    # PromptForge (7 Dec 2026): one movement lifted from a clip, not the clip.
+    # It is its own subject in Subject definitions, and its retention line is
+    # attribute_transfer — the movement, transferred to a different subject.
+    "one_motion": lambda l: f"one motion — only one movement is copied from {l}, not the whole clip: it is its own subject, written \"<Subject N> is the motion of … in {l}, performed by <Subject M>\", and its retention line is attribute_transfer; no standalone {l} line",
     "subject": lambda l: f"subject — define a <Subject N> from it and cite {l} as its source; no standalone {l} line",
     "style": lambda l: f"style — rendering only, not its content: define a style <Subject N> citing {l}; no standalone {l} line",
 }
@@ -95,6 +99,9 @@ def validate_references(references):
         if boxes is not None and (not isinstance(boxes, list) or len(boxes) > MAX_BOXES or not all(
                 isinstance(b, dict) and isinstance(b.get("box"), list) and len(b["box"]) == 4 for b in boxes)):
             raise ForgeError("bad_references", f"People boxes must be a list of at most {MAX_BOXES} boxes of four numbers.")
+        who = ref.get("who")
+        if who is not None and (not isinstance(who, list) or len(who) > 32 or not all(isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 32 for n in who)):
+            raise ForgeError("bad_references", "Reference who must be a list of at most 32 subject numbers from 1 to 32.")
     if total > 48000:
         raise ForgeError("bad_references", "Reference context exceeds 48,000 characters.")
     return references
@@ -171,12 +178,18 @@ def format_references(references, mode):
                 continue
             else:
                 role = ref.get("role")
+                # One motion is a REF2VA role: in a frame mode there is no
+                # Subject definitions to carry it, so the clip is structure.
+                if base_mode and role == "one_motion":
+                    role = "motion"
                 note = (_BASE_NOTE.get(role) if base_mode else None) or _ROLE_NOTE.get(role)
                 bits.append(note(tag) if note else f"role: {role or 'UNLABELLED'}")
                 if role == "custom" and not ref.get("instructions"):
                     bits[-1] = f"custom — use {tag} for what the brief says it is, not as a character of its own"
                 if base_mode and role in ("pose", "custom"):
                     bits[-1] = f"endpoint — {tag} remains the mode's actual target frame; reference intent cannot override first/last-frame alignment"
+                if role == "one_motion" and label == "Video" and isinstance(ref.get("who"), list) and ref["who"]:
+                    bits.append(f"performed by: {', '.join(f'Subject {n}' for n in dict.fromkeys(ref['who']))}")
             length = _format_duration(ref.get("duration_seconds"))
             if length:
                 bits.append(f"length: {length}")

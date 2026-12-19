@@ -22,6 +22,17 @@ test('pose intent survives a serialized timeline and is not a new subject group'
   assert.equal(ref.subject_group, '');
 });
 
+test('a video marked one_motion carries who performs it; plain videos stay motion', () => {
+  const { forgeReferences } = helpers();
+  const one = forgeReferences([{ id: 'm', type: 'video', value: 'spin.mp4', slot: 0, media_mode: 'video', forge_role: 'one_motion', forge_who: '2,1', forge_keep: 'the spin at the start', trim_start: 1, trim_end: 3, duration: 2 }], 'REF2VA')[0];
+  assert.equal(one.role, 'one_motion');
+  assert.equal(JSON.stringify(one.who), JSON.stringify([2, 1]));
+  assert.equal(one.keep, 'the spin at the start');
+  const plain = forgeReferences([{ id: 's', type: 'video', value: 'structure.mp4', slot: 0, media_mode: 'video' }], 'REF2VA')[0];
+  assert.equal(plain.role, 'motion');
+  assert.ok(!('who' in plain));
+});
+
 test('reference numbering follows backend type then slot even for audio-only videos', () => {
   const refs = helpers().forgeReferences([
     { id: 'audio', type: 'audio', value: 'a.wav', slot: 0 },

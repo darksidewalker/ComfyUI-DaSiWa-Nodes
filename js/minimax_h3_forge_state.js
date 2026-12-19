@@ -152,6 +152,10 @@ export function forgeReferences(items, mode, legacyGroups = {}) {
         return { ...common, kind: "image", path: typeof item.value === "string" ? item.value : undefined, role, subject_group: role === "subject" ? String(item.forge_subject_group ?? legacyGroups[item.id] ?? "") : "", ...(labels[item.id] ? { easy_role: labels[item.id], ...pictureButtons(item) } : mode !== "REF2VA" ? frameWho(item) : {}), ...(boxes.length ? { boxes } : {}) };
       }
       if (item.type === "audio") return { ...common, kind: "audio", duration_seconds: item.duration };
-      return { ...common, kind: "video", role: "motion", stream: item.media_mode === "audio" ? "audio" : item.media_mode === "video_audio" || item.audio != null ? "both" : "video", duration_seconds: item.duration };
+      // A video clip lends one movement (PromptForge, 7 Dec 2026): who performs
+      // it rides along in forge_who; keep says which movement. Crop is the
+      // timeline trim, already on the item.
+      const who = String(item.forge_who || "").split(",").map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 32);
+      return { ...common, kind: "video", role: item.forge_role === "one_motion" ? "one_motion" : "motion", ...(who.length ? { who } : {}), stream: item.media_mode === "audio" ? "audio" : item.media_mode === "video_audio" || item.audio != null ? "both" : "video", duration_seconds: item.duration };
     });
 }

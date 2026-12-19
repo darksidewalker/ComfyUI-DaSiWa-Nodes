@@ -899,6 +899,43 @@ async function open(node) {
         // the second the last, as framed_brief reads them on the server.
         const end = mode === "FL2VA" ? (refs.filter(r => r.kind === "image").indexOf(ref) === 1 ? "last frame" : "first frame") : BASE_ROLE[mode];
         roleCell = el("span", { className: "pick" }, el("span", { className: "muted", textContent: end }), whoButtons, axisButtons);
+      } else if (ref.kind === "video" && mode === "REF2VA" && ref.item && !ref.saved_reference) {
+        // A clip lends its structure (motion) or one movement (one motion,
+        // PromptForge 7 Dec 2026): who performs it, and which movement.
+        // The crop is the timeline trim; keep says which movement.
+        let videoRole = ref.role === "one_motion" ? "one_motion" : "motion";
+        let who = Array.isArray(ref.who) ? [...ref.who] : [];
+        const roleButtons = el("span", { className: "kinds", role: "group", title: "What this clip lends: its structure, or one movement done by a subject." });
+        roleButtons.setAttribute("aria-label", `${name} role`);
+        const whoButtons = el("span", { className: "who", role: "group", title: "Who performs this motion." });
+        whoButtons.setAttribute("aria-label", `${name} who does this motion`);
+        const paint = () => {
+          for (const b of roleButtons.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.role === videoRole));
+          whoButtons.hidden = videoRole !== "one_motion";
+          const most = whoShown(refs.filter(r => r.kind === "image").length, who);
+          whoButtons.replaceChildren(el("span", { className: "who-label", textContent: "Who does this motion" }), ...Array.from({ length: Math.min(most, 32) }, (_, i) => {
+            const n = i + 1, at = who.indexOf(n);
+            const b = el("button", { type: "button", textContent: String(n), onclick: () => { who = at >= 0 ? who.filter(x => x !== n) : [...who, n]; save(); } });
+            b.setAttribute("aria-pressed", String(at >= 0));
+            return b;
+          }));
+        };
+        const save = () => {
+          ref.role = videoRole;
+          if (who.length) ref.who = [...who]; else delete ref.who;
+          persistReference(ref, { forge_role: videoRole, forge_who: who.join(",") });
+          if (instructions) instructions.placeholder = videoRole === "one_motion" ? "Which motion? e.g. the spin at the start" : "What should this reference contribute? (optional)";
+          paint();
+          node.graph?.setDirtyCanvas(true, true);
+          refsChanged();
+        };
+        for (const [value, text] of [["motion", "Motion"], ["one_motion", "One motion"]]) {
+          const b = el("button", { type: "button", textContent: text, onclick: () => { videoRole = value; save(); } });
+          b.dataset.role = value;
+          roleButtons.append(b);
+        }
+        paint();
+        roleCell = el("span", { className: "pick" }, roleButtons, whoButtons);
       } else {
         roleCell = el("span", { className: "muted", textContent: ref.saved_reference ? "saved reference" : ref.kind === "image" ? BASE_ROLE[mode] || "frame" : ref.kind === "video" ? `motion · ${ref.stream}` : "voice" });
       }
@@ -906,6 +943,7 @@ async function open(node) {
       instructions = el("textarea", { value: ref.instructions || "", maxLength: 4000, rows: 2, placeholder: INSTRUCTIONS_HINT[ref.easy_role] || (ref.role === "pose" ? INSTRUCTIONS_HINT.pose : "What should this reference contribute? (optional)"), oninput: e => { ref.instructions = e.target.value; persistReference(ref, { forge_instructions: ref.instructions }); } });
       instructions.setAttribute("aria-label", `${name} reference instructions`);
       if (ref.saved_reference) instructions.readOnly = true;
+      if (ref.kind === "video" && ref.role === "one_motion") instructions.placeholder = "Which motion? e.g. the spin at the start";
       notes.append(instructions);
       if (!ref.saved_reference) {
         const extra = el("details", {}, el("summary", { textContent: "Keep / ignore (optional)" }));
