@@ -14,6 +14,15 @@ const context = {
 };
 vm.runInNewContext(source, context);
 assert.ok(extension);
+assert.deepEqual(
+    Array.from(extension.settings, setting => [
+        setting.id, setting.category.slice(0, 2).join(' › '), setting.type, setting.defaultValue,
+    ]),
+    [
+        ['DaSiWa.VideoEncoding.NVENC', 'DaSiWa › Hardware Video Encoding', 'boolean', true],
+        ['DaSiWa.VideoEncoding.AMF', 'DaSiWa › Hardware Video Encoding', 'boolean', true],
+    ],
+);
 assert.equal(context.shouldUseTranscodedPreview({codec: 'H.264', container: 'MP4', bit_depth: 8}), false);
 for (const codec of ['H.264', 'H.265', 'AV1', 'VP9']) {
     for (const container of ['MP4', 'MKV', 'WebM']) {

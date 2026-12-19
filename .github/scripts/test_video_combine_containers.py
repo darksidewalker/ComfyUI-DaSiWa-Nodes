@@ -1,5 +1,6 @@
 """Explicit AV1/Auto selection, unchanged overrides and actual MP4 output."""
 import importlib.util
+import json
 from pathlib import Path
 import sys
 import types
@@ -16,6 +17,7 @@ def video(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(ROOT / 'nodes'))
     monkeypatch.setitem(sys.modules, 'server', types.SimpleNamespace(PromptServer=None))
     monkeypatch.setitem(sys.modules, 'folder_paths', types.SimpleNamespace(
+        get_user_directory=lambda: str(tmp_path),
         get_output_directory=lambda: str(tmp_path),
         get_temp_directory=lambda: str(tmp_path),
         get_save_image_path=lambda *args: (str(tmp_path), 'test', 1, '', 'test'),
@@ -52,6 +54,36 @@ def test_explicit_av1_auto_attempts_container_fallbacks_then_h264(video, monkeyp
         False, False, 'test', True, False,
     )
     assert attempts == [('AV1', 'MP4'), ('AV1', 'WebM'), ('AV1', 'MKV'), ('H.264', 'MP4')]
+
+
+@pytest.mark.parametrize('container', ['MP4', 'Animated AVIF'])
+def test_hardware_settings_change_encoder_selection(video, monkeypatch, tmp_path, container):
+    available = {'av1_nvenc', 'av1_amf', 'libsvtav1'}
+    monkeypatch.setattr(video.helper_pyav_video, 'available_encoders', lambda: available)
+    attempts = []
+    monkeypatch.setattr(video.helper_pyav_video, 'encode_attempt',
+                        lambda path, container, encoder, *args, **kwargs: attempts.append(encoder))
+    settings_file = tmp_path / 'default' / 'comfy.settings.json'
+    settings_file.parent.mkdir()
+    images = torch.zeros((2, 32, 32, 3))
+
+    def encode():
+        video.DaSiWa_EnhancedVideoCombine().combine(
+            images, 24, 'AV1', container, '8-bit', 20, False, False, 'test', True, False,
+        )
+
+    encode()
+    settings_file.write_text(json.dumps({'DaSiWa.VideoEncoding.NVENC': False}), encoding='utf-8')
+    encode()
+    settings_file.write_text(json.dumps({
+        'DaSiWa.VideoEncoding.NVENC': False, 'DaSiWa.VideoEncoding.AMF': False,
+    }), encoding='utf-8')
+    encode()
+    settings_file.write_text(json.dumps({
+        'DaSiWa.VideoEncoding.NVENC': True, 'DaSiWa.VideoEncoding.AMF': False,
+    }), encoding='utf-8')
+    encode()
+    assert attempts == ['av1_nvenc', 'av1_amf', 'libsvtav1', 'av1_nvenc']
 
 
 @pytest.mark.parametrize('with_audio', [False, True])
