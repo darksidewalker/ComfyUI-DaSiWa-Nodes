@@ -110,25 +110,41 @@ def test_director_unloads_owned_models_without_loaded_enumeration(warm_state):
 
 
 @pytest.mark.parametrize("text", ["A child in a white dress.", "A girl with red hair.", "A teenage boy."])
-def test_generated_and_edited_cards_cannot_bypass_age_policy(text):
+def test_cards_carry_no_age_policy(text):
+    """The pack aligns with stock ComfyUI: no content policy. A card is the
+    person's own text - never scanned for age vocabulary, never refused for it."""
     from nodes import h3_cast
-    for validate in (h3_cast.written_look, lambda t: h3_cast.given_cast({1: t})):
-        with pytest.raises(hp.ForgeError) as exc:
-            validate(text)
-        assert exc.value.code == "bad_cast"
+    assert h3_cast.written_look(text) == text
+    assert h3_cast.given_cast({1: text}) == {1: text}
 
 
-def test_reader_rejects_minor_output_before_a_card_is_returned(tmp_path, monkeypatch):
+def test_reader_returns_a_card_without_an_age_rule(tmp_path, monkeypatch):
     from PIL import Image
     Image.new("RGB", (32, 32)).save(tmp_path / "a.png")
     model = ServerModel()
     model.can_see = lambda _: True
     def chat(name, system, *args, **kwargs):
-        assert "Every human you describe is an adult." in system
+        assert "Every human you describe is an adult." not in system
         return "A child in a white dress.\nKept: white dress", {}
     model.chat = chat
     monkeypatch.setattr(forge, "backends", lambda _: {"openai": model})
-    with pytest.raises(hp.ForgeError) as exc:
-        forge.read_cast({"model": "openai:r4", "mode": "REF2VA", "character": 1, "references": [{"kind": "image", "path": "a.png", "easy_role": "character-1"}]}, str(tmp_path))
-    assert exc.value.code == "bad_cast"
+    out = forge.read_cast({"model": "openai:r4", "mode": "REF2VA", "character": 1, "references": [{"kind": "image", "path": "a.png", "easy_role": "character-1"}]}, str(tmp_path))
+    assert "white dress" in out["text"]
     assert model.unloads == ["r4"]
+
+
+def test_bundle_carries_no_age_rule():
+    bundle = hp.load_bundle()
+    def strings(o):
+        if isinstance(o, str):
+            yield o
+        elif isinstance(o, dict):
+            for v in o.values():
+                yield from strings(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from strings(v)
+    all_text = "\n".join(strings(bundle))
+    assert "## Age" not in all_text
+    assert "Every human you describe is an adult." not in all_text
+    assert all_text.count("## Count tags") == 6

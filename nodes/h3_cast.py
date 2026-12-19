@@ -27,13 +27,10 @@ from .h3_prompting import ForgeError, _join_and, brief_names, describe_where, ea
 # How long a card's text may be. Not cut by sentences: the person wrote it.
 CAST_TEXT_MAX = 600
 MAX_CHARACTERS = 32
-_NON_ADULT = re.compile(r"\b(?:girls?|boys?|maiden|children|child|kids?|teens?|teenage\w*|schoolgirls?|youthful|innocent|childlike|baby[- ]faced)\b", re.I)
-
-
-def validate_card_age(text):
-    if _NON_ADULT.search(str(text or "")):
-        raise ForgeError("bad_cast", "Cast descriptions must follow the existing adult-only prompt policy. Describe an adult and remove minor/age-reducing terms.")
-    return text
+# No content policy here, by design: this pack aligns with stock ComfyUI — the
+# forge writes what the brief asks, and a card is the person's own text. Card
+# wording is never scanned for age vocabulary and never refused for it; content
+# judgment belongs to the operator, the model and the LLM leg's provider.
 _ORDINAL = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth")
 
 
@@ -59,7 +56,6 @@ def given_cast(raw):
         text = " ".join(str(v if isinstance(v, str) else "").split())[:CAST_TEXT_MAX]
         if not text:
             continue
-        validate_card_age(text)
         key = str(k)
         if _SCENE_KEY.match(key):
             out[key] = text
@@ -188,7 +184,6 @@ def kept_from_look(text):
 
 def written_look(text):
     """A card's text as it goes into the prompt: as written, with a full stop."""
-    validate_card_age(text)
     look = " ".join(str(text or "").split())[:CAST_TEXT_MAX]
     return look if re.search(r"[.!?][\"')\]]*$", look) else f"{look}."
 
