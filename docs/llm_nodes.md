@@ -161,6 +161,8 @@ set -gx DASIWA_LLM_OLLAMA_URL http://127.0.0.1:11434
 
 `DASIWA_LLM_OPENAI_API_KEY` supplies authentication for the environment-configured OpenAI endpoint. Never put keys in workflow JSON. OpenAI-compatible addresses may include `/v1`; the transport adds it when absent. With no Ollama address, the loopback default is used.
 
+When a server explicitly rejects an optional chat field as unsupported, the transport retries without the field and remembers the omission for that endpoint and model. DaSiWa logs a warning when it learns a field. To reset learned omissions, delete `user/dasiwa-chat-parameters/` and restart ComfyUI to clear the in-memory cache.
+
 Single-user workflow nodes read the saved settings from `user/default/comfy.settings.json` automatically. `DASIWA_LLM_ALLOW_SETTINGS` is no longer required. These settings are writable by ComfyUI clients; only expose a single-user installation to trusted clients. Under `--multi-user`, workflow nodes do not read another user's default settings; use global environment configuration there.
 
 An environment OpenAI URL uses only the environment API key. A Settings URL uses only the Settings API key. Keys never cross configuration sources, including when an environment URL overrides a Settings URL. The Director Forge continues to use its explicitly supplied dialog settings and never inherits workflow environment credentials.

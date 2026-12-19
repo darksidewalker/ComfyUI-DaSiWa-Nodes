@@ -478,8 +478,7 @@ class Ollama:
 _VERSIONED_GROK = re.compile(r"grok-[0-9]+\..+", re.IGNORECASE)
 _CHAT_REQUIRED = {"model", "messages", "stream"}
 _PARAMETER_REJECTION = re.compile(
-    r"(?:does not support parameter\s+|(?:unsupported|unknown|unrecognized|invalid) "
-    r"parameter\s*:?\s*)[\s'\"`]*([a-z][a-z0-9_]*)\b(?!\.[a-z0-9_]|\[)",
+    r"\bdoes not support parameter\s*:?\s+[\s'\"`]*([a-z][a-z0-9_]*)\b(?!\.[a-z0-9_]|\[)",
     re.IGNORECASE,
 )
 _rejected_chat_params = {}
@@ -492,6 +491,20 @@ def _chat_rejection_cache_dir():
         return os.path.join(folder_paths.get_user_directory(), "dasiwa-chat-parameters")
     except (ImportError, AttributeError, OSError):
         return None
+
+
+def _chat_endpoint_origin(api):
+    """Format an endpoint for diagnostics without URL credentials or paths."""
+    try:
+        parsed = urlparse.urlsplit(api)
+        hostname, port = parsed.hostname, parsed.port
+    except ValueError:
+        return "<unknown origin>"
+    if parsed.scheme not in ("http", "https") or not hostname:
+        return "<unknown origin>"
+    host = f"[{hostname}]" if ":" in hostname else hostname
+    authority = f"{host}:{port}" if port is not None else host
+    return f"{parsed.scheme}://{authority}"
 
 
 def _chat_rejections(api, model, rejected=None):
@@ -514,8 +527,12 @@ def _chat_rejections(api, model, rejected=None):
                     os.makedirs(directory, exist_ok=True)
                     with open(os.path.join(directory, rejected), "x", encoding="utf-8"):
                         pass
+                except FileExistsError:
+                    return params - _CHAT_REQUIRED
                 except OSError:
                     pass
+            log_dasiwa("H3 Forge", f"Warning: {_chat_endpoint_origin(api)} model {model!r} "
+                                    f"rejected optional chat field {rejected!r}. Future requests will omit it.")
         return params - _CHAT_REQUIRED
 
 
@@ -531,7 +548,7 @@ def _rejected_chat_parameter(body, payload):
         detail = detail.get("error", detail)
         if isinstance(detail, dict):
             if detail.get("code") in (
-                    "unsupported_parameter", "unknown_parameter", "unrecognized_parameter", "invalid_parameter"):
+                    "unsupported_parameter", "unknown_parameter", "unrecognized_parameter"):
                 param = detail.get("param")
             detail = detail.get("message")
         message = detail if isinstance(detail, str) else ""
