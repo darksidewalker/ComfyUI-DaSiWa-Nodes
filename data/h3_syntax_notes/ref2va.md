@@ -20,7 +20,7 @@ Write all six sections in English. Only the words inside `<d>` (speech, lyrics) 
 A label means the same thing in every section — definitions, summary, retention, shots and sound.
 
 - `<Subject N>` — something visible the clip really uses: a person, an animal or an object; a place; a costume, prop, interface or effect; a style; a movement, expression or pose. It is the content, not the file. One subject may draw on several files — `<Subject 2> is the dancer whose face comes from <Picture 1> and whose spin comes from <Video 1>.` — and one file may give several subjects.
-- `<Picture N>` — a picture used as an actual frame of the clip (opening, key, closing or edited keyframe), or as an anchor for composition or a storyboard; say which shots it plans and what it fixes: `<Picture 3> plans [Shot 2] and [Shot 3]: the low camera height and the two figures left of centre.` A picture that only shows what a character, place, costume or style looks like gets no line of its own — cite it inside that subject's definition.
+- `<Picture N>` — a picture used as an actual frame of the clip (opening, key, closing or edited keyframe), or as an anchor for composition or a storyboard; say which shots it plans and what it fixes: `<Picture 3> is the storyboard for the middle of the clip, fixing the low camera height and the two figures left of centre.` A picture that only shows what a character, place, costume or style looks like gets no line of its own — cite it inside that subject's definition.
 - `<Video N>` — a clip in a whole-clip role: the source being edited, the clip being continued, or the source of camera work, cutting and rhythm. A person, object, place, action or effect lifted out of a clip is still a `<Subject N>`; the video label names only the file or its structure.
 - `<Audio N>` — a sound file, or a clip's own soundtrack when that track is switched on. It is copied in whole or in part, or it lends a music style, a voice's timbre and delivery, its words or lyrics, a sound texture, a beat, or continuity. When it is a target speaker's voice, give that speaker's clip-wide ID — `<Audio 1> lends its voice to <Subject 2> (S2).` — or a short voice description with the ID when the speaker is not a subject. One file with several jobs gets one sentence naming them all.
 
@@ -65,7 +65,7 @@ Line shapes:
 
 ```text
 <Subject 2> (appears in [Shot 1], [Shot 2]): partially_preserved - ...
-<Picture 1> ([Shot 3] last frame): fully_preserved - ...
+<Picture 2> ([Shot 1] first frame): fully_preserved - ...
 <Video 1> (camera and cutting rhythm): weak_reference - ...
 <Audio 1>: reference - ...
 ```

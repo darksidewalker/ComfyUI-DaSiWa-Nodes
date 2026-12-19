@@ -6,6 +6,8 @@ This changelog covers **2026-07-05 → 2026-12-06**. Older history lives in the 
 
 ## News
 
+- **H3 syntax notes aligned with PromptForge (0.5.90):** the full-reference note's storyboard example and retention line no longer mention a later shot in prose (`[Shot 2] and [Shot 3]`, `[Shot 3] last frame`), which PromptForge's own `[Shot N]` check reads as a shot opener. The same notes are proposed upstream as PromptForge's licence-free stand-in for MiniMax's guides (PromptForge-Public PRs #8–#10).
+
 - **Registry release of the licence-free H3 Forge (0.5.89):** no code change. Publishes 0.5.87–0.5.88 (DaSiWa H3 syntax notes, no unrequested score) to the Comfy Registry; the publish workflow skipped 0.5.88 because it arrived with the history rewrite's force push.
 
 - **H3 Forge adds no unrequested score (0.5.88):** the core syntax note now says outright that `non_diegetic_music` is written only when the brief asks for music and is `N/A` otherwise. Measured with a local 35B-A3B writer, 8 drafts per brief, licence-free 0.5.88 notes vs the pre-0.5.87 vendor text: unrequested-score warnings 8/24 vs 10/24 (I2VA 0/8 vs 2/8, three-shot T2VA 2/8 vs 1/8, dialogue scene 6/8 vs 7/8); no draft in either set timestamped `[Shot 1]`, left a cut without its `[Shot N]` label or dropped a quoted line.
