@@ -127,7 +127,7 @@ def test_generate_continuity_request_forwarding(draft_context, monkeypatch, keep
     assert bool(result["fields"]) == structured
     assert result["simple_prompt"] == result["prompt"]
     assert "<Subject 7>: dancer" in model.calls[0][2]
-    assert "720x1280 pixels; aspect ratio 9:16" in model.calls[0][2]
+    assert "a portrait frame" in model.calls[0][2] and "9:16" not in model.calls[0][2]
 
 
 @pytest.mark.parametrize("structured", [False, True])
@@ -161,19 +161,22 @@ def test_plain_references_distinguish_image_evidence(draft_context, monkeypatch)
     assert "Tail frame 1" in user and "Only arms" in user
 
 
-@pytest.mark.parametrize("canvas,ratio", [
-    ({"width": 1280, "height": 720}, "16:9"),
-    ({"width": 768, "height": 1360}, "48:85"),
-    ({"width": 1024, "height": 1024}, "1:1"),
+@pytest.mark.parametrize("canvas,ratio,shape", [
+    ({"width": 1280, "height": 720}, "16:9", "landscape"),
+    ({"width": 768, "height": 1360}, "48:85", "portrait"),
+    ({"width": 1024, "height": 1024}, "1:1", "square"),
 ])
-def test_normal_forge_director_canvas_is_authoritative(monkeypatch, canvas, ratio):
+def test_normal_forge_director_canvas_is_authoritative(monkeypatch, canvas, ratio, shape):
     model = Model(structured_raw(), False)
     monkeypatch.setattr(forge, "backends", lambda settings: {"openai": model})
     forge.generate({"mode": "REF2VA", "brief": "Dance in 21:9", "model": "openai:test", "output_canvas": canvas})
     user = model.calls[0][2]
-    assert f"{canvas['width']}x{canvas['height']} pixels; aspect ratio {ratio}" in user
+    # The writer composes for the frame's shape but is never handed the ratio or size to copy (0.5.91).
+    assert f"a {shape} frame" in user
+    assert ratio not in user.replace("such as 16:9", "") and f"{canvas['width']}x{canvas['height']}" not in user
+    assert "write no aspect ratio, resolution" in user
     assert "over conflicting format requests" in user
-    assert "reference-image dimensions and example formats are not" in user
+    assert "Reference-image dimensions and example formats are not" in user
 
 
 def test_unknown_canvas_omits_ratio_in_normal_and_continuity_requests(draft_context, monkeypatch):
@@ -193,7 +196,7 @@ def test_continuity_uses_director_canvas_not_source_canvas(draft_context, monkey
     forge.generate_continuity_draft({"width": 1920, "height": 1080}, "Continue", str(tail), "openai:test", {},
         options={"output_canvas": {"width": 720, "height": 1280}, "creativity": "wild", "detail": 9}, structured=True)
     user = model.calls[0][2]
-    assert "720x1280 pixels; aspect ratio 9:16" in user
+    assert "a portrait frame" in user and "1920" not in user
     assert "one uninterrupted continuation: no cuts" in user
 
 
@@ -214,6 +217,8 @@ def test_shot_policy_separates_detail_creativity_and_explicit_instructions():
         assert "Single-shot description example" in spec["system"]
         assert "not the default shot count" in spec["system"]
         assert "If the canvas is unknown, omit aspect ratio" in spec["system"]
+        assert "never write an aspect ratio, resolution or format word into the prompt" in spec["system"]
+        assert "16:9" not in spec["system"]
     for entry in bundle["detail_levels"].values():
         assert "own cut or camera change" not in entry["rule"]
         assert "not shot count" in entry["rule"] or "without adding cuts" in entry["rule"]

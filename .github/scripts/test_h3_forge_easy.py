@@ -102,7 +102,7 @@ def test_pose_custom_and_instructions_in_easy_mode():
     assert "<Picture 3> is used only as its instructions say · instructions: use only the lighting" in message
     # The saved reference has no label, so it keeps its own reference line.
     assert "- <Picture 4> · subject" in message and "a saved reference" in message
-    assert "aspect ratio 16:9" in message
+    assert "a landscape frame" in message and "16:9" not in message.replace("such as 16:9", "")
     segments = {"Detailed description": "[Shot 1] <Subject 1> stands."}
     forge.easy_segments(cast, segments)
     assert "<Picture 2> gives the pose only" in segments["Subject definitions"]

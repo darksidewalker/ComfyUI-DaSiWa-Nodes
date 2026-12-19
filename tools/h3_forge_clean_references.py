@@ -65,6 +65,27 @@ WORDING = [
     (re.compile(r"(from|of) the reference guide\b"), r"\1 the full-reference notes"),
 ]
 
+# The frame belongs to the job, not the prompt (owner decision 19 Dec 2026): H3
+# takes the aspect ratio and resolution from the Director's canvas, and a writer
+# that saw "16:9" in the rules or examples wrote it into 9 of 20 prompts.
+FRAME = [
+    ("The Director output canvas supplied in the request is authoritative. Use only its stated aspect ratio; "
+     "never copy a ratio from an example or reference image. If the canvas is unknown, omit aspect ratio and "
+     "resolution even from Summary.",
+     "The Director output canvas in the request sets the frame: compose every shot for it, but never write an "
+     "aspect ratio, resolution or format word into the prompt (not in Summary, not in the style sentence), and "
+     "never take a ratio from an example or reference image. If the canvas is unknown, omit aspect ratio and "
+     "resolution as well."),
+    ("Names the duration, aspect ratio, which subjects appear, and the\nshot progression at a high level.",
+     "Names which subjects appear and the shot progression at a high\nlevel — never the aspect ratio or resolution, which the job sets."),
+    ("15 seconds, 16:9, T2VA.", "15 seconds, T2VA."),
+    ("15 seconds, 16:9, with two references", "15 seconds, with two references"),
+    ("Generate a fifteen-second 16:9 animated sequence", "Generate a fifteen-second animated sequence"),
+    ("A clean 2D animated science fiction style in 16:9, crisp", "A clean 2D animated science fiction style, crisp"),
+    ("10 seconds, 16:9\".", "10 seconds\"."),
+    ("Keeps the look of the reference pictures, 16:9, cool", "Keeps the look of the reference pictures, cool"),
+]
+
 # Text that only a vendor slice carries; any hit after cleaning is an error.
 VENDOR_MARKERS = (
     "Verbatim from h3-",
@@ -95,6 +116,10 @@ def clean_system(system):
         raise SystemExit("The 'Before you rely on this file' section changed shape upstream; update this tool")
     for pattern, repl in WORDING:
         system = pattern.sub(repl, system)
+    for old, new in FRAME:
+        system = system.replace(old, new)
+    if "16:9" in system:
+        raise SystemExit("An aspect ratio is still written into the H3 writer's text; extend FRAME")
     hits = [m for m in VENDOR_MARKERS if m in system]
     if hits:
         raise SystemExit(f"Vendor text remains after cleaning: {hits}")

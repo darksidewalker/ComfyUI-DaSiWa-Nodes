@@ -111,6 +111,17 @@ def test_full_reference_contract_survives(mode):
         assert term in system, term
 
 
+@pytest.mark.parametrize("mode", sorted(NOTES))
+def test_the_frame_stays_out_of_the_prompt(mode):
+    # H3 takes aspect ratio and resolution from the Director's canvas (0.5.91).
+    system = hp.load_bundle()["modes"][mode]["system"]
+    assert "16:9" not in system
+    assert "Names the duration, aspect ratio" not in system
+    assert "never write an aspect ratio, resolution or format word into the prompt" in system
+    assert "a landscape frame" in hp.output_canvas_context({"width": 1280, "height": 720})
+    assert "1280" not in hp.output_canvas_context({"width": 1280, "height": 720})
+
+
 def test_notes_say_they_are_dasiwa_authored():
     for path in sorted((ROOT / "data" / "h3_syntax_notes").glob("*.md")):
         head = path.read_text(encoding="utf-8").split("\n", 4)[:4]

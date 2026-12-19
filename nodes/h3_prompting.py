@@ -262,12 +262,17 @@ def output_canvas_context(canvas):
         for key in ("width", "height")
     ):
         raise ForgeError("bad_canvas", "Output canvas requires integer width and height between 1 and 8192.")
-    from math import gcd
+    # The frame is the job's, not the prompt's (0.5.91): H3 takes aspect ratio and
+    # resolution from the canvas, so the writer learns only the frame's shape to
+    # compose for. Stating "WxH pixels; aspect ratio 16:9" here made it copy the
+    # ratio into Summary and the style sentence.
     width, height = canvas["width"], canvas["height"]
-    divisor = gcd(width, height)
-    return (f"Director output canvas: {width}x{height} pixels; aspect ratio {width // divisor}:{height // divisor}. "
-            "These dimensions are authoritative, including over conflicting format requests in the brief. "
-            "Use this aspect ratio only; reference-image dimensions and example formats are not the output canvas.")
+    shape = "landscape" if width > height else "portrait" if height > width else "square"
+    return (f"Director output canvas: a {shape} frame, set by the Director and authoritative over conflicting format "
+            "requests in the brief. Compose every shot for it, but write no aspect ratio, resolution, pixel size or "
+            "format word (such as 16:9, widescreen, vertical video, 1080p) anywhere in the prompt, Summary and style "
+            "sentence included, and do not describe the frame's shape itself. Reference-image dimensions and example "
+            "formats are not the output canvas.")
 
 
 def build_user_message(bundle, brief, mode, duration, detail, creativity, references, carries_image, attached_labels=None, output_canvas=None, cast=None, shots=None, cards=None):
