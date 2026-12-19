@@ -209,8 +209,8 @@ def format_references(references, mode):
 # config/models.yaml). Forge scales the word range to the clip actually
 # set on the node, so Detail 6 on a 5 s clip asks for half the words instead
 # of cramming a 10 s clip's worth of shots into it. Only the first "N-M words"
-# is the ladder's own number; "350-500 word range" later is a quote of
-# MiniMax's guide and stays.
+# is the ladder's own number; "350-500 word range" later names the generation
+# range of the full-reference syntax notes (data/h3_syntax_notes/ref2va.md) and stays.
 LADDER_SECONDS = 10
 # ~5,000 characters of description, leaving room for the soundscape and music
 # inside H3's 7,000-character prompt.
@@ -564,8 +564,8 @@ def easy_vision_spec(spec, attached_labels):
     # "yourself" since PromptForge's 6 Oct 2026 export; both forms are accepted
     # so an older bundle still works.
     pattern = r"You have not seen the pictures(?: yourself)?,.*?Never name a medium yourself[^\n]*"
-    # The reference guide asks each shot to establish "subject appearance and
-    # position, environment and lighting", so a writer that sees the pictures
+    # The full-reference notes ask every shot to establish how the subjects look,
+    # where they are, and the place and its light, so a writer that sees the pictures
     # keeps its shots consistent with Descriptions rather than leaving looks out.
     system, count = re.subn(pattern, (
         "You can see only the attached pictures listed in the message. Use visible evidence "

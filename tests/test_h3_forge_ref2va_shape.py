@@ -27,10 +27,12 @@ def test_the_shipped_bundle_takes_the_vision_contract():
 
 
 def test_the_shipped_bundle_carries_the_guides_description_rule():
-    # The opening of MiniMax's reference guide: its one rule for
-    # detailed_description. PromptForge's export left it out until 6 Oct 2026.
+    # The full-reference notes' one rule for detailed_description (DaSiWa
+    # wording since 0.5.87; it replaced the vendor sentence PromptForge exported).
     for mode in ("REF2VA", hp.EASY_MODE):
-        assert "Make `detailed_description` as detailed and explicit as possible" in hp.load_bundle()["modes"][mode]["system"]
+        system = hp.load_bundle()["modes"][mode]["system"]
+        assert "`detailed_description` is a full script" in system
+        assert "the point where a reference takes effect" in system
 
 
 def test_an_older_bundle_wording_still_works():
