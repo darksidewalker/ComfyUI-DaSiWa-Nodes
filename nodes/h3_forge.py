@@ -108,7 +108,7 @@ from .h3_prompting import (
 )
 from .h3_people import FIND_PEOPLE_PROMPT, crop_image_b64, parse_people, picture_size
 from .h3_cast import (CAST_TEXT_MAX, MAX_CHARACTERS, cast_for, cast_look, cast_unit, carded_tags, character_cards,
-                      describe_message, given_cast, scene_unit, usable_reading, validate_card_age)
+                      describe_message, given_cast, scene_unit, usable_reading)
 from .llm_backends import (IMAGE_MAX_EDGE, NUM_PREDICT, refresh_server_model_choices,
                            check_fits, context_for, server_context_error, sets_its_context)
 
@@ -622,10 +622,8 @@ def _read_cast(body, input_directory, release_memory, stop):
     system = bundle.get("picture_description")
     if not system:
         raise ForgeError("bad_bundle", "This copy of data/h3_forge.json has no picture reader. Update the node pack.")
-    shared = bundle["modes"]["T2VA"]["system"]
-    age = re.search(r"(?ms)^## Age\n.*?(?=^## Outfits\n|\Z)", shared)
-    if age:
-        system += "\n\n" + age.group(0)
+    # No age-rule append: the reader describes the picture as it is. The pack
+    # carries no content policy (it aligns with stock ComfyUI — see h3_cast.py).
     mode = body.get("mode")
     if mode not in ("REF2VA", "I2VA", "FL2VA", "L2VA"):
         raise ForgeError("bad_mode", "The Cast list is for REF2VA, I2VA, FL2VA and L2VA.")
@@ -684,7 +682,6 @@ def _read_cast(body, input_directory, release_memory, stop):
     finally:
         unloaded = _after_read(kind, backend, name, warm)
     text = cast_look(usable_reading(raw) or "", unit)
-    validate_card_age(text)
     seconds = round(time.time() - started, 1)
     log_dasiwa("H3 Forge", f"{what} read by {name} in {seconds}s, {len(text)} chars")
     if not text:

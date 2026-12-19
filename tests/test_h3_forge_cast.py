@@ -250,7 +250,8 @@ def test_a_card_is_read_from_the_crop_with_the_reader_prompt(pictures, monkeypat
     assert out["text"] == "An adult woman with red hair. She wears a white dress." and out["cropped"] == 1
     (name, system, user, images, sampling, *_), kwargs = model.calls[0]
     assert system.startswith(hp.load_bundle()["picture_description"])
-    assert "## Age\n" in system and "Every human you describe is an adult." in system
+    # no age rule reaches the reader: the pack carries no content policy
+    assert "## Age" not in system and "Every human you describe is an adult." not in system
     assert user == hc.describe_message(hc.cast_unit(hc.cast_for(body()["references"], "REF2VA"), 2), "A gig.")
     assert len(images) == 1 and sampling["temperature"] == 0.2 and kwargs["max_tokens"] == 240
     assert model.unloads == ["r4"]
