@@ -45,6 +45,10 @@ _ANIMATED_IMAGE_SETTINGS = {
     "Animated AVIF": (".avif", "libaom-av1", "image/avif"),
 }
 _ANIMATED_AVIF_ENCODERS = ("av1_nvenc", "av1_qsv", "av1_amf", "av1_vaapi", "libsvtav1", "libaom-av1")
+_HARDWARE_ENCODER_SETTINGS = {
+    "_nvenc": "DaSiWa.VideoEncoding.NVENC",
+    "_amf": "DaSiWa.VideoEncoding.AMF",
+}
 _AUDIO_CODEC_OPTIONS = ["Auto", "AAC", "Opus", "MP3"]
 _AUDIO_ENCODERS = {"AAC": "aac", "Opus": "libopus", "MP3": "libmp3lame"}
 _AUDIO_BITRATE_OPTIONS = ["64k", "96k", "128k", "160k", "192k", "256k", "320k"]
@@ -219,7 +223,18 @@ def _animated_image_encoder_candidates(container, alpha=False):
 
 
 def _available_encoders(_backend=None):
-    return helper_pyav_video.available_encoders()
+    available = helper_pyav_video.available_encoders()
+    try:
+        path = os.path.join(folder_paths.get_user_directory(), "default", "comfy.settings.json")
+        with open(path, encoding="utf-8") as handle:
+            settings = json.load(handle)
+    except (AttributeError, OSError, ValueError):
+        return available
+    if not isinstance(settings, dict):
+        return available
+    disabled = tuple(suffix for suffix, key in _HARDWARE_ENCODER_SETTINGS.items()
+                     if settings.get(key) is False)
+    return {encoder for encoder in available if not encoder.endswith(disabled)}
 
 
 def _frame_arrays(images, bit_depth, pingpong, alpha=False):
