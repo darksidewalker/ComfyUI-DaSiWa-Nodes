@@ -47,4 +47,4 @@ One paragraph of one to four English sentences covering the non-musical sound of
 
 ## non_diegetic_music
 
-One to three English sentences about the score only the audience hears: instruments, tempo, rhythm and how the level changes — not what it should make anyone feel. A radio, band or singer inside the scene is part of the description instead. Write `N/A` when the clip has no score.
+A score is written only when the brief asks for music; otherwise this field is `N/A` — do not add one on your own. When there is a score, one to three English sentences about what only the audience hears: instruments, tempo, rhythm and how the level changes — not what it should make anyone feel. A radio, band or singer inside the scene is part of the description instead. Write `N/A` when the clip has no score.
