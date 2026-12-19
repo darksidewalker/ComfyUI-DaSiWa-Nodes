@@ -22,7 +22,7 @@ picture_description system prompt and the message from describe_message.
 import re
 
 from .h3_people import boxes_of, crop_for
-from .h3_prompting import ForgeError, _join_and, describe_where, easy_cast, place_word
+from .h3_prompting import ForgeError, _join_and, brief_names, describe_where, easy_cast, place_word
 
 # How long a card's text may be. Not cut by sentences: the person wrote it.
 CAST_TEXT_MAX = 600
@@ -291,7 +291,7 @@ def describe_message(unit, brief=""):
     """The reader's message for one character, PromptForge's describeMessage:
     which person this is, the person's notes on each picture, and the brief."""
     frames = unit.get("frames", 0)
-    told = _clean(brief)[:1500]
+    told = _clean(brief_names(brief))[:1500]
     it = (f'"{unit["name"]}"' if unit.get("name") else "this pose" if unit["kind"] == "pose"
           else "this reference" if unit["kind"] == "custom" else "these characters")
     brief_lines = [

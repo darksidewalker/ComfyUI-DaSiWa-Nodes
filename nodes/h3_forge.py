@@ -470,9 +470,9 @@ def _generate(body, input_directory, release_memory, stop):
 # A box round each person in one picture, from the model picked in Forge. It
 # must see, and it must answer with boxes: Qwen-VL models (Qwen3-VL, Qwen2.5-VL
 # and finetunes of them) return bbox_2d on a 0-1000 grid. Any other model
-# finds nobody, and the panel says to draw the boxes with Add character.
+# finds nobody, and the panel says to draw the boxes with Add person.
 
-NO_VISION_FIND = "{name} cannot see pictures, so it cannot find people. Draw the boxes yourself with Add character."
+NO_VISION_FIND = "{name} cannot see pictures, so it cannot find people. Draw the boxes yourself with Add person."
 
 
 def _model_backend(body):
@@ -638,10 +638,10 @@ def _read_cast(body, input_directory, release_memory, stop):
     references = validate_references(body.get("references"))
     cast = cast_for(references, mode)
     unit = scene_unit(cast, subject) if scene else cast_unit(cast, number)
-    what = ({"place": "the place", "style": "the style"}.get(subject, "the reference" if subject.startswith("custom@") else "the pose")) if scene else f"Character {number}"
+    what = ({"place": "the place", "style": "the style"}.get(subject, "the reference" if subject.startswith("custom@") else "the pose")) if scene else f"Subject {number}"
     if unit is None:
         raise ForgeError("not_shown", f"No picture shows {what} so that it can be read. Write the description yourself." if scene else
-                         f"No picture shows Character {number} so that they can be read on their own. "
+                         f"No picture shows Subject {number} so that they can be read on their own. "
                          "Box them, pick an order, or write their description yourself.")
     if backend.can_see(name) is False:
         raise ForgeError("no_vision", NO_VISION_CAST.format(name=name))

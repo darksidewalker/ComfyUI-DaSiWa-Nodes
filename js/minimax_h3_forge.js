@@ -45,11 +45,11 @@ const GROUPS_KEY = "dasiwaH3ForgeSubjectGroups";
 // ("character-2", "group-21", "place"), the first kind, which older readers
 // understand; forge_kinds / forge_who / forge_who_axis carry the rest only
 // when that one string cannot say it.
-const KIND_BUTTONS = [["character", "Character"], ["place", "Place"], ["style", "Style"], ["first-frame", "First frame"], ["last-frame", "Last frame"], ["pose", "Pose"], ["custom", "Custom"]];
+const KIND_BUTTONS = [["character", "Subject"], ["place", "Place"], ["style", "Style"], ["first-frame", "First frame"], ["last-frame", "Last frame"], ["pose", "Pose"], ["custom", "Custom"]];
 const KIND_ORDER = KIND_BUTTONS.map(([k]) => k);
 const ALONE_KINDS = new Set(["pose", "custom"]);
 const PICTURE_WHO = {
-  character: Array.from({ length: 32 }, (_, i) => [`character-${i + 1}`, `Character ${i + 1}`]),
+  character: Array.from({ length: 32 }, (_, i) => [`character-${i + 1}`, `Subject ${i + 1}`]),
   group: [["group-12", "1 + 2 (1 on the left)"], ["group-21", "2 + 1 (2 on the left)"], ["group-13", "1 + 3 (1 on the left)"], ["group-31", "3 + 1 (3 on the left)"],
     ["group-23", "2 + 3 (2 on the left)"], ["group-32", "3 + 2 (3 on the left)"], ["group-123", "1 + 2 + 3 (left to right)"]],
 };
@@ -87,7 +87,7 @@ const axisFrom = (stored, who) => stored === "none" ? "" : stored === "y" || sto
 const axisTo = (axis, who) => who.length < 2 || axis === "x" ? "" : axis || "none";
 const AXIS_BUTTONS = [["x", "left → right"], ["y", "top → bottom"], ["z", "front → back"]];
 const AXIS_TITLE = "Optional: where each one stands, in the order tapped. Tap the picked order again to turn it off.";
-const WHO_TITLE = "Who is in it. Pictures with the same Character number are one character. With two or more, the order below can say where each one stands.";
+const WHO_TITLE = "Who is in it. Pictures with the same Subject number are one person. With two or more, the order below can say where each one stands.";
 // Who buttons: six to start, one more each time the highest is in use, up to
 // the 32 characters the node allows, so the row stays short until it is needed.
 const WHO_SHOWN = 6, WHO_MAX = 32;
@@ -284,7 +284,7 @@ async function open(node) {
 
   // ── People boxes (PromptForge's, 13 Oct 2026; nodes/h3_people.py) ──
   // A box round each character on the picture itself. Find people asks the
-  // model picked below to box everyone; Add character drops one to drag over
+  // model picked below to box everyone; Add person drops one to drag over
   // someone. Either way every box moves, resizes from its corner and
   // renumbers, so a wrong guess is one drag to fix. With boxes on a picture,
   // they say who is in it and where each one stands, left to right, so the
@@ -302,7 +302,7 @@ async function open(node) {
     wrap.open = true;
     const note = el("span", { className: "muted" });
     const findBtn = el("button", { type: "button", textContent: "Find people", title: "The model picked below boxes everyone in this picture. It needs to see pictures and answer with boxes (Qwen-VL models do)." });
-    const addBtn = el("button", { type: "button", textContent: "Add character", title: "Drop a box to drag over someone." });
+    const addBtn = el("button", { type: "button", textContent: "Add person", title: "Drop a box to drag over someone." });
     const clearBtn = el("button", { type: "button", textContent: "Clear boxes" });
     // Read everyone in this picture again from the boxes as they are; Find
     // people boxes the picture afresh (PromptForge, 14 Oct 2026).
@@ -326,10 +326,10 @@ async function open(node) {
       place(node, b.box);
       // A plain tag sized to its text with the picker laid over it unseen: a
       // <select> is as wide as its longest option, and ran past narrow boxes.
-      const tag = el("span", { className: "people-tag", textContent: full ? `Character ${b.n}` : String(b.n) });
-      const pick = el("select", { title: `Character ${b.n}: pick another number, or remove the box` });
-      pick.setAttribute("aria-label", `${name}: which character this box is (Character ${b.n})`);
-      for (let n = 1; n <= Math.max(offered, b.n); n += 1) pick.append(el("option", { value: String(n), textContent: `Character ${n}` }));
+      const tag = el("span", { className: "people-tag", textContent: full ? `Subject ${b.n}` : String(b.n) });
+      const pick = el("select", { title: `Subject ${b.n}: pick another number, or remove the box` });
+      pick.setAttribute("aria-label", `${name}: which person this box is (Subject ${b.n})`);
+      for (let n = 1; n <= Math.max(offered, b.n); n += 1) pick.append(el("option", { value: String(n), textContent: `Subject ${n}` }));
       pick.append(el("option", { value: "remove", textContent: "Remove box" }));
       pick.value = String(b.n);
       pick.addEventListener("pointerdown", e => e.stopPropagation());
@@ -419,7 +419,7 @@ async function open(node) {
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || res.statusText);
         if (closed || snapshot() !== before || modelSel.value !== model) return;
-        if (!data.people.length) { note.textContent = "Nobody was found: this model may not give boxes. Use Add character to box them yourself."; return; }
+        if (!data.people.length) { note.textContent = "Nobody was found: this model may not give boxes. Use Add person to box them yourself."; return; }
         // The numbers already on this picture carry over, left to right, when
         // the count matches; otherwise Character 1, 2, 3... left to right.
         const had = boxes.length ? whoFromBoxes(boxes) : whoOf(ref);
@@ -527,7 +527,7 @@ async function open(node) {
     return imagesOf().filter(r => r.path && kindsOf(r)[0] !== "pose" && kindsOf(r).includes(key));
   }
   function cardLabel(key) {
-    if (!isScene(key)) return `Character ${key}`;
+    if (!isScene(key)) return `Subject ${key}`;
     if (key.includes(":")) { const r = cardRefs(key)[0]; return `${key.startsWith("pose:") ? "Pose" : "Reference"} (Picture ${r ? pictureNumber(r) : "?"})`; }
     return SCENE_LABEL[key];
   }
@@ -743,7 +743,7 @@ async function open(node) {
   };
   syncVisionUI();
   if (refs.length) {
-    if (!continuity && labelled) brief.placeholder = 'Name the labels: "Character 1 sits on the bed in the place. Character 2 walks in and waves."';
+    if (!continuity && labelled) brief.placeholder = 'Name the labels: "Subject 1 sits on the bed in the place. Subject 2 walks in and waves."';
     const list = el("div", { className: "refs" });
     const tags = referenceTags(refs);
     for (const [index, ref] of refs.entries()) {
@@ -763,7 +763,7 @@ async function open(node) {
         const takesWho = () => isPose() || kinds.some(k => k === "character" || k.endsWith("-frame"));
         // Boxes go on a picture of characters; never on a Pose or Custom one.
         const canBox = () => kinds.includes("character");
-        const kindButtons = el("span", { className: "kinds", role: "group", title: "What this picture is. Character, Place, Style and the frames combine; Pose and Custom stand alone." });
+        const kindButtons = el("span", { className: "kinds", role: "group", title: "What this picture is. Subject, Place, Style and the frames combine; Pose and Custom stand alone." });
         kindButtons.setAttribute("aria-label", `${name} is`);
         const whoButtons = el("span", { className: "who", role: "group", title: WHO_TITLE });
         whoButtons.setAttribute("aria-label", `${name} who is in it`);
@@ -857,7 +857,7 @@ async function open(node) {
         // piggyback: tap the one carrying, then the one carried, front to back).
         let who = Array.isArray(ref.who) ? [...ref.who] : [];
         let axis = axisFrom(ref.who_axis, who);
-        const whoButtons = el("span", { className: "who", role: "group", title: "Who is in this frame. In the idea, write \"Character 1\". With two or more, the order below can say where each one stands." });
+        const whoButtons = el("span", { className: "who", role: "group", title: "Who is in this frame. In the idea, write \"Subject 1\". With two or more, the order below can say where each one stands." });
         whoButtons.setAttribute("aria-label", `${name} who is in it`);
         const axisButtons = el("span", { className: "who-axis", role: "group", title: AXIS_TITLE });
         axisButtons.setAttribute("aria-label", `${name} order`);
@@ -921,8 +921,8 @@ async function open(node) {
     box.append(el("div", { className: "field" }, el("label", { textContent: "References on the timeline" }), list));
     if (labelled) {
       box.append(el("span", { className: "muted", textContent: continuity
-        ? "Pictures with the same Character number are one character."
-        : 'Pictures with the same Character number are one character. A picture with several people: tap each number in order, left to right (or pick top to bottom, front to back). A picture can be more than one thing: Character and Place for people with the background behind them, or a character who is also the first frame. On a Pose, the numbers say who takes the pose. In the idea, write "Character 1", "Character 2" and "the place". Image-only labelled drafts need no writer vision; mixed media and saved references use the full REF2VA path.' }));
+        ? "Pictures with the same Subject number are one person."
+        : 'Pictures with the same Subject number are one person. A picture with several people: tap each number in order, left to right (or pick top to bottom, front to back). A picture can be more than one thing: Subject and Place for people with the background behind them, or a character who is also the first frame. On a Pose, the numbers say who takes the pose. In the idea, write "Subject 1", "Subject 2" and "the place". Image-only labelled drafts need no writer vision; mixed media and saved references use the full REF2VA path.' }));
     }
     box.append(castWrap);
     box.append(visionChoice, visionHint, normalReferenceHint);

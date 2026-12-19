@@ -98,7 +98,7 @@ test('renumbering during a Cast read preserves the edited card now occupying tha
   let d;
   d = await dialog({ refs: [{ ...image(), boxes: [{ n:1, box:[0.1,0.1,0.4,0.9] }, { n:2, box:[0.6,0.1,0.9,0.9] }] }],
     castReply: { ok:true, json:async () => {
-      const select = d.all.find(c => c.tagName === 'SELECT' && c.title?.startsWith('Character 1: pick'));
+      const select = d.all.find(c => c.tagName === 'SELECT' && c.title?.startsWith('Subject 1: pick'));
       d.autoCast.checked = false;
       select.value = '2'; await select.dispatch('change');
       return { text:'Old automatic description.' };
@@ -128,7 +128,7 @@ test('Find people serializes Generate and rejects answers after a role change', 
   const d = await dialog({ prefs: { auto_cast: false }, peopleReply: { ok: true, json: () => response } });
   const finding = d.button('Find people').dispatch('click');
   await Promise.resolve(); await Promise.resolve();
-  await d.button('Add character').dispatch('click');
+  await d.button('Add person').dispatch('click');
   assert.equal(d.refs[0].boxes, undefined);
   d.brief.value = 'An idea';
   const generating = d.button('Generate').dispatch('click');
@@ -146,7 +146,7 @@ test('Find people serializes Generate and rejects answers after a role change', 
 test('Cast rejects stale replies after an Idea change and permits manual edits during a read', async () => {
   let d;
   d = await dialog({ castReply: { ok: true, json: async () => {
-    const area = d.all.find(c => c.attributes['aria-label'] === 'Character 1: description');
+    const area = d.all.find(c => c.attributes['aria-label'] === 'Subject 1: description');
     assert.equal(area.disabled, false);
     d.brief.value = 'A changed outfit';
     d.autoCast.checked = false;
