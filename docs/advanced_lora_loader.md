@@ -110,13 +110,23 @@ If **A:0**, the LoRA was trained on silent data and audio mode won't have any ef
 
 Click the ⓘ glyph at the right edge of a slot's row (v0.4.28) to open an info panel for that LoRA. It shows:
 
-- **Civitai mirror links** — the file's SHA-256 is looked up on Civitai's `model-versions/by-hash` API and the panel shows **both** mirrors, `.com` (labeled `BLUE:` in blue) and `.red` (labeled `RED:` in red); the labels are plain text, only the URL is clickable (v0.4.35). The lookup runs on `.com` first and **falls back to the `.red` mirror** on a 404, so a working mirror still yields a link when the other is down. Results are cached in `lorainfo/<sha256>.json` next to the nodepack — **misses included**, so a LoRA with no Civitai page no longer re-hits the API on every open (the **Refresh** button forces a re-lookup via `refresh=true`).
+- **Civitai mirror links** — the file's SHA-256 is looked up on Civitai's `model-versions/by-hash` API and the panel shows **both** mirrors, `.com` (labeled `BLUE:` in blue) and `.red` (labeled `RED:` in red); the labels are plain text, only the URL is clickable (v0.4.35). If the first lookup fails, the loader tries `.red`. It caches successful responses and confirmed misses in `lorainfo/<sha256>.json`. A confirmed miss requires HTTP 404 from **both** hosts. The loader retries older unverified misses automatically. **Refresh** bypasses the cache.
 - **Trigger / trained words** — collected from the LoRA's safetensors `ss_tag_frequency` metadata and from Civitai when available. Click words to select them, then **Copy all** / **Copy selected** to put them on the clipboard for your prompt.
 - **Images** — Civitai preview images (first six), plus a local sidecar image (`.png` / `.jpg` / `.jpeg` / `.webp` with the same basename as the LoRA) if one sits next to the file.
 
 The panel's **file name** and **sha256** sit on their own rows at the top (above the control buttons), so a long folder path can't stretch the button row (v0.4.35).
 
-If the LoRA is not on either Civitai mirror, the panel says so and still shows the metadata-based words and any local image. No internet access is required for the metadata/local-image parts; only the Civitai lookup touches the network.
+If neither host returns a model, the panel shows the errors alongside local words and images. For example, HTTP 451 with `REGION_BLOCKED` means the service declined the request. The next panel open retries that lookup.
+
+#### Civitai proxy
+
+In single-user ComfyUI, open **Settings → DaSiWa → Civitai proxy**. Enter the proxy URL including its scheme and port, then fill in the username and password if the proxy requires Basic authentication. Leave the URL blank to use the normal system connection. Click **Refresh** in the LoRA panel after changing settings.
+
+For Oxylabs Datacenter, use `http://dc.oxylabs.io:8001` and the exact datacenter username and password. Select one sticky port from 8001 through 8005. The loader uses that same port for both mirrors. No session suffix is added.
+
+Both model requests use HTTPS. An `http://` proxy receives the CONNECT request and Basic credentials in clear text. Use `https://host:port` for an encrypted connection to a proxy that supports TLS. A configured proxy failure never triggers a direct retry. Browser links and preview images follow the browser's own network settings.
+
+ComfyUI settings are visible in plain text. On shared machines, set `DASIWA_CIVITAI_PROXY_URL`, `DASIWA_CIVITAI_PROXY_USERNAME` and `DASIWA_CIVITAI_PROXY_PASSWORD` in the backend environment before launch. An environment URL overrides the entire saved profile. Multi-user mode reads only the environment profile. Credentials stay out of workflows and LoRA cache files.
 
 ---
 

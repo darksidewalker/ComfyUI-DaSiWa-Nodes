@@ -580,6 +580,14 @@ function mountLoraSurface(node, calcHeight, getTooltipAt) {
 
 app.registerExtension({
   name: "DaSiWa.LTX2LoraLoader",
+  settings: [
+    ["ProxyURL", "Proxy URL", "Optional HTTP or HTTPS proxy for both Civitai lookups. Example: http://dc.oxylabs.io:8001. Leave blank for the system default. Single-user ComfyUI only."],
+    ["ProxyUsername", "Proxy username", "Optional Basic authentication username. Use the provider's exact username."],
+    ["ProxyPassword", "Proxy password", "Visible text stored in ComfyUI settings. On shared servers use the DASIWA_CIVITAI_PROXY environment variables instead."],
+  ].map(([key, name, tooltip]) => ({
+    id: "DaSiWa.Civitai." + key, category: ["DaSiWa", "Civitai proxy", name],
+    name, tooltip, type: "text", defaultValue: "",
+  })),
   async beforeRegisterNodeDef(nodeType, nodeData, app) {
     if (nodeData.name !== "DaSiWa_LTX2LoraLoader") return;
 

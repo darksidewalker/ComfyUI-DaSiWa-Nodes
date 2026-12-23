@@ -11,6 +11,7 @@ dependencies = [
     "transformers>=4.45.0",
     "accelerate",
     "psutil>=5.9",
+    "urllib3>=2",
     "av>=18.0",
     "safetensors",
     "nvidia-ml-py",
