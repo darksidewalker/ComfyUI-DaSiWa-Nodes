@@ -6,7 +6,9 @@ which the Comfy Registry scanner reports as `python_network_operations`. The loo
 refuses any non-https or non-pinned destination, follows no redirects, and caps the response
 before json.loads, so the reviewed data flow cannot widen without failing these tests.
 """
+import asyncio
 import http.server
+import io
 import importlib.util
 import json
 import sys
@@ -72,10 +74,13 @@ def test_a_refused_url_never_reaches_the_network(monkeypatch):
         raise AssertionError("must not build an opener for a refused URL")
     monkeypatch.setattr(lora, "civitai_opener", opener)
     for url in ("http://civitai.com/api/v1/model-versions/by-hash/" + "a" * 64, "https://evil.test/x"):
-        assert lora.fetch_civitai(url) is None
+        with pytest.raises(lora.CivitaiError, match="Invalid Civitai"):
+            lora.fetch_civitai(url)
 
 
 class _Response:
+    code = 200
+
     def __init__(self, body):
         self._body = body
 
@@ -111,15 +116,18 @@ def test_a_normal_response_is_parsed_and_the_timeout_survives(monkeypatch):
 @pytest.mark.parametrize("body", [b"x" * (lora.CIVITAI_MAX_BYTES + 100), b"not json", b""])
 def test_oversized_or_malformed_bodies_are_dropped(monkeypatch, body):
     monkeypatch.setattr(lora, "civitai_opener", lambda: _Opener(body))
-    assert lora.fetch_civitai(lora.CIVITAI_BY_HASH_URL_RED.format("c" * 64)) is None
+    with pytest.raises(lora.CivitaiError, match="exceeds|Invalid JSON"):
+        lora.fetch_civitai(lora.CIVITAI_BY_HASH_URL_RED.format("c" * 64))
 
 
-def test_a_http_error_still_reads_as_not_found(monkeypatch):
+def test_http_status_and_api_detail_survive(monkeypatch):
     class Failing:
         def open(self, request, timeout=None):
-            raise urllib.error.HTTPError(request.full_url, 404, "not found", {}, None)
+            body = io.BytesIO(b'{"code":"REGION_BLOCKED","error":"Unavailable here"}')
+            raise urllib.error.HTTPError(request.full_url, 451, "blocked", {}, body)
     monkeypatch.setattr(lora, "civitai_opener", lambda: Failing())
-    assert lora.fetch_civitai(lora.CIVITAI_BY_HASH_URL.format("d" * 64)) is None
+    with pytest.raises(lora.CivitaiError, match="HTTP 451 REGION_BLOCKED Unavailable here"):
+        lora.fetch_civitai(lora.CIVITAI_BY_HASH_URL.format("d" * 64))
 
 
 class _Redirecting(http.server.BaseHTTPRequestHandler):
@@ -154,3 +162,93 @@ def test_the_opener_follows_no_redirects():
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+@pytest.fixture
+def panel(tmp_path, monkeypatch):
+    model = tmp_path / "local.safetensors"
+    model.write_bytes(b"tiny file")
+    sha = lora.sha256_file(model)
+    monkeypatch.setattr(lora, "CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(lora, "_lora_path", lambda name: str(model))
+
+    def load(refresh=False):
+        query = {"lora": model.name, "refresh": str(int(refresh))}
+        request = types.SimpleNamespace(rel_url=types.SimpleNamespace(query=query))
+        return json.loads(asyncio.run(lora.lora_info(request)).body)
+
+    return sha, load
+
+
+@pytest.mark.parametrize("first,second", [
+    (404, 404), (451, 451), (404, 429), (503, 404), (401, 403), (404, None),
+])
+def test_only_two_origin_404s_are_cached(panel, monkeypatch, first, second):
+    sha, load = panel
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        status = first if "civitai.com" in url else second
+        if status is None:
+            raise lora.CivitaiError("Request timed out")
+        raise lora._http_error(status, b"")
+
+    monkeypatch.setattr(lora, "fetch_civitai", fetch)
+    lora.cache_write(sha, {"civitaiLooked": True, "civitaiError": "old miss"})
+    result = load()
+    assert str(first) in result["civitaiError"]
+    assert (str(second) if second else "timed out") in result["civitaiError"]
+    assert load() == result
+    missing = first == second == 404
+    assert len(calls) == (2 if missing else 4)
+    assert bool(lora.cache_read(sha).get("civitaiNotFound")) == missing
+    load(refresh=True)
+    assert len(calls) == (4 if missing else 6)
+
+
+def test_red_success_survives_failed_refresh(panel, monkeypatch):
+    sha, load = panel
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if len(calls) == 2:
+            return {"id": 1, "name": "found"}
+        raise lora.CivitaiError("HTTP 451", 451)
+
+    monkeypatch.setattr(lora, "fetch_civitai", fetch)
+    first = load()
+    assert first["name"] == "found"
+    assert lora.cache_read(sha)["civitai"]["_domain"] == "red"
+    assert "451" in load(refresh=True)["civitaiError"]
+    assert load() == first
+    assert len(calls) == 4
+
+
+@pytest.mark.parametrize("status", [404, 407])
+def test_connect_errors_never_count_as_model_misses(monkeypatch, status):
+    tunnels = []
+
+    class Proxy(http.server.BaseHTTPRequestHandler):
+        def do_CONNECT(self):
+            tunnels.append((self.path, self.headers.get("Proxy-Authorization")))
+            self.send_error(status)
+
+        def log_message(self, *args):
+            pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Proxy) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            # The system proxy, as a user would set it before starting ComfyUI.
+            for name in ("NO_PROXY", "no_proxy", "https_proxy"):
+                monkeypatch.delenv(name, raising=False)
+            monkeypatch.setenv("HTTPS_PROXY", f"http://test:fake@127.0.0.1:{server.server_port}")
+            _, error, missing = lora.lookup_civitai("e" * 64)
+            assert not missing and "Connection failed" in error and "fake" not in error
+            assert tunnels == [(host + ":443", "Basic dGVzdDpmYWtl") for host in lora.CIVITAI_HOSTS]
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)

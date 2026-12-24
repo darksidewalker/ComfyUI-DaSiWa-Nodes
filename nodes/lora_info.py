@@ -8,8 +8,12 @@ Civitai lookup by sha256, cached next to the nodepack in lorainfo/<sha256>.json.
 import hashlib
 import json
 import os
+import socket
+import ssl
+import urllib.error
 import urllib.parse as urlparse
 import urllib.request
+from http import HTTPStatus
 from pathlib import Path, PureWindowsPath
 
 import folder_paths
@@ -121,7 +125,7 @@ def merge_civitai(info: dict, civ) -> bool:
             changed = True
     word_map = {w["word"]: w for w in info.get("trainedWords", []) if isinstance(w, dict)}
     merged = False
-    for word in list(civ.get("triggerWords", [])) + list(civ.get("trainedWords", [])):
+    for word in list(civ.get("triggerWords") or []) + list(civ.get("trainedWords") or []):
         if not isinstance(word, str) or not word:
             continue
         entry = word_map.setdefault(word, {"word": word})
@@ -138,10 +142,10 @@ def merge_civitai(info: dict, civ) -> bool:
         # valid link for each domain. The panel shows both side by side.
         tail = f"?modelVersionId={civ['id']}" if civ.get("id") else ""
         link_tail = f"/models/{civ.get('modelId', '')}{tail}"
-        info["links"] = info.get("links", []) + [
+        info["links"] = list(dict.fromkeys(info.get("links", []) + [
             f"{CIVITAI_BASE_COM}{link_tail}",
             f"{CIVITAI_BASE_RED}{link_tail}",
-        ]
+        ]))
         changed = True
     if civ.get("images"):
         existing_urls = {im.get("url") for im in info.get("images", []) if isinstance(im, dict)}
@@ -149,9 +153,9 @@ def merge_civitai(info: dict, civ) -> bool:
             if not isinstance(img, dict):
                 continue
             url = img.get("url")
-            if not url or url in existing_urls:
+            if not isinstance(url, str) or not url or url in existing_urls:
                 continue
-            meta = img.get("meta") or {}
+            meta = img.get("meta") if isinstance(img.get("meta"), dict) else {}
             info.setdefault("images", []).append({
                 "url": url,
                 "type": img.get("type"),
@@ -224,24 +228,82 @@ def civitai_opener():
     return urllib.request.build_opener(_RefuseRedirects)
 
 
-def fetch_civitai(url: str):
-    """Fetch the Civitai by-hash endpoint. Returns the response dict or None.
+class CivitaiError(Exception):
+    """A display-safe lookup failure. Only an origin 404 is a cacheable miss."""
 
-    Sync + monkeypatchable; the route runs it via asyncio.to_thread so a slow
-    network never blocks the event loop. Only the pinned https Civitai hosts are
-    requested, redirects are refused, and the response body is size-capped.
-    """
-    if not civitai_url_allowed(url):
-        return None
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+def _http_error(status, body):
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "ComfyUI-DaSiWa-Nodes/0.4"})
-        with civitai_opener().open(req, timeout=CIVITAI_TIMEOUT) as r:
-            body = r.read(CIVITAI_MAX_BYTES + 1)
-        if len(body) > CIVITAI_MAX_BYTES:
-            return None
-        return json.loads(body.decode("utf-8"))
-    except Exception:
-        return None
+        reason = HTTPStatus(status).phrase
+    except ValueError:
+        reason = ""
+    try:
+        data = json.loads(body[:8192])
+    except (ValueError, RecursionError):
+        data = None
+    if isinstance(data, dict):
+        parts = (data.get("code"), data.get("error") or data.get("message"))
+        reason = " ".join(item for item in parts if isinstance(item, str))[:300] or reason
+    return CivitaiError(f"HTTP {status} {reason}", status)
+
+
+def fetch_civitai(url: str):
+    """Fetch a pinned URL without redirects or unbounded reads, off the event loop."""
+    if not civitai_url_allowed(url):
+        raise CivitaiError("Invalid Civitai lookup URL")
+    headers = {"User-Agent": "ComfyUI-DaSiWa-Nodes/0.4"}
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            response = civitai_opener().open(req, timeout=CIVITAI_TIMEOUT)
+        except urllib.error.HTTPError as exc:
+            response = exc
+        with response:
+            status = response.code
+            body = response.read(CIVITAI_MAX_BYTES + 1)
+    except Exception as exc:
+        reason = getattr(exc, "reason", exc)
+        if isinstance(reason, TimeoutError):
+            raise CivitaiError("Request timed out") from None
+        if isinstance(reason, socket.gaierror):
+            raise CivitaiError("DNS lookup failed") from None
+        if isinstance(reason, ssl.SSLError):
+            raise CivitaiError("TLS connection failed") from None
+        # The raw text can name a system proxy with its login.
+        raise CivitaiError(f"Connection failed ({type(reason).__name__})") from None
+    if status != 200:
+        raise _http_error(status, body)
+    if len(body) > CIVITAI_MAX_BYTES:
+        raise CivitaiError("Response exceeds 4 MiB")
+    try:
+        result = json.loads(body)
+    except (ValueError, RecursionError):
+        raise CivitaiError("Invalid JSON response") from None
+    if (not isinstance(result, dict) or not (result.get("id") or result.get("modelId"))
+            or any(result.get(key) is not None and not isinstance(result[key], list)
+                   for key in ("images", "triggerWords", "trainedWords"))):
+        raise CivitaiError("Invalid model version response")
+    return result
+
+
+def lookup_civitai(sha):
+    """(model or None, error or None, whether both hosts confirmed a miss)."""
+    errors = []
+    for host, template in zip(CIVITAI_HOSTS, (CIVITAI_BY_HASH_URL, CIVITAI_BY_HASH_URL_RED)):
+        try:
+            result = fetch_civitai(template.format(sha))
+        except CivitaiError as exc:
+            errors.append((host, exc))
+            continue
+        result.update(_sha256=sha, _domain=host.rsplit(".", 1)[1])
+        return result, None, False
+    if all(exc.status == 404 for _, exc in errors):
+        return None, "HTTP 404 model not found on civitai (.com and .red)", True
+    return None, " · ".join(f"{host}: {exc}" for host, exc in errors), False
 
 
 def _inside_lora_roots(path):
@@ -293,8 +355,10 @@ async def lora_info(request):
         return aiohttp.web.json_response({"status": 404, "error": "LoRA not found"}, status=404)
 
     sha = sha256_file(path)
-    cached = None if refresh else cache_read(sha)
-    cached = cached or {}
+    cached = {} if refresh else cache_read(sha) or {}
+    # Older civitaiLooked entries cannot distinguish a 404 from a network failure.
+    if not cached.get("civitai") and cached.get("civitaiNotFound") is not True:
+        cached = {}
     info = {
         "file": lora_name,
         "sha256": sha,
@@ -309,25 +373,11 @@ async def lora_info(request):
     if cached.get("links"):
         info["links"] = list(cached["links"])
 
-    civitai = None if refresh else cached.get("civitai")
-    civitai_error = None
-    # Memoize *negative* results too: a "not found" is a valid outcome, so once
-    # we've looked it up we must not re-hit the Civitai API on every (i) open.
-    already = (not refresh) and bool(cached.get("civitaiLooked"))
-    if civitai is None and not already:
-        # .com first, then the .red mirror — a model published only to one of
-        # them is still found (both expose the same by-hash API).
-        for url in (CIVITAI_BY_HASH_URL.format(sha), CIVITAI_BY_HASH_URL_RED.format(sha)):
-            civitai = await asyncio.to_thread(fetch_civitai, url)
-            if civitai is not None:
-                civitai["_sha256"] = sha
-                civitai["_domain"] = "red" if "civitai.red" in url else "com"
-                break
-        civitai_error = "model not found on civitai (.com and .red)" if civitai is None else None
-    elif civitai is None:
-        # Memoized negative result: reuse the stored error message so re-opens
-        # don't fall back to the generic "lookup unavailable".
-        civitai_error = cached.get("civitaiError")
+    civitai = cached.get("civitai")
+    missing = cached.get("civitaiNotFound") is True
+    civitai_error = cached.get("civitaiError")
+    if not civitai and not missing:
+        civitai, civitai_error, missing = await asyncio.to_thread(lookup_civitai, sha)
 
     merge_civitai(info, civitai)
     info["civitaiFound"] = bool(civitai)
@@ -341,10 +391,8 @@ async def lora_info(request):
                 info["trainedWords"].append(w)
         info["trainedWords"] = sorted(info["trainedWords"], key=lambda w: -w.get("count", 0))
 
-    # Rebuild the cache entry: fresh civitai response + merged display fields.
-    # civitaiLooked flags that a by-hash lookup happened (found or not) so a
-    # negative result isn't re-fetched on the next open.
-    cache_write(sha, {**info, "civitai": civitai, "civitaiLooked": True, "raw": {}})
+    if not cached and (civitai or missing):
+        cache_write(sha, {**info, "civitai": civitai, "civitaiNotFound": missing, "raw": {}})
     return aiohttp.web.json_response({**info, "status": 200})
 
 
