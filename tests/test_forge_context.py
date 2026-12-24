@@ -207,11 +207,11 @@ def test_local_chat_maps_errors_and_releases_memory(monkeypatch, message, expect
     runtime = SimpleNamespace(
         _resolve_model_path=lambda *args, **kwargs: "model.gguf",
         _messages_for_llama_cpp=lambda *args, **kwargs: [],
-        _load_llama_cpp_model=fail,
         _release_all_model_memory=lambda: released.append(True))
     backend = backends.Local()
     monkeypatch.setattr(backend, "_llm", lambda: runtime)
     monkeypatch.setattr(backends, "_half_dtype", lambda: "float16")
+    monkeypatch.setattr(backends, "run_gguf", fail)
     with pytest.raises(backends.ForgeError if expected else RuntimeError) as error:
         backend.chat("model.gguf", "system", "user", [], {}, 16384, 600)
     if expected:
@@ -250,11 +250,11 @@ def test_llama_illegal_instruction_is_a_cpu_problem_not_unreachable(monkeypatch)
     runtime = SimpleNamespace(
         _resolve_model_path=lambda *args, **kwargs: "model.gguf",
         _messages_for_llama_cpp=lambda *args, **kwargs: [],
-        _load_llama_cpp_model=fail,
         _release_all_model_memory=lambda: None)
     backend = backends.Local()
     monkeypatch.setattr(backend, "_llm", lambda: runtime)
     monkeypatch.setattr(backends, "_half_dtype", lambda: "float16")
+    monkeypatch.setattr(backends, "run_gguf", fail)
     with pytest.raises(backends.ForgeError) as error:
         backend.chat("model.gguf", "system", "user", [], {}, 16384, 600)
     assert error.value.code == "backend"

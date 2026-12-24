@@ -172,6 +172,11 @@ def _key_refused(exc):
 _FORGE_LOADED = set()  # (backend object, model name)
 
 
+def _stays_loaded(backend):
+    """The person's setting leaves this server's models alone (never for models/llm)."""
+    return bool(getattr(backend, "keep_loaded", False))
+
+
 def unload_forge_models():
     """Backstop for the Director: make sure no Forge model is still resident."""
     with _REQUEST_LOCK:
@@ -386,7 +391,7 @@ def _generate(body, input_directory, release_memory, stop):
             log_dasiwa("H3 Forge", f"{len(with_images)} picture(s): asking for {ctx:,} tokens of context")
         return backend.chat(name, contract["system"], user, with_images, sampling, ctx, timeout, stop)
 
-    if kind != "local":
+    if kind != "local" and not _stays_loaded(backend):
         _FORGE_LOADED.add((backend, name))
     started = time.time()
     try:
@@ -446,7 +451,7 @@ def _generate(body, input_directory, release_memory, stop):
         warnings += group_warnings(fields["ref"]["subject_definitions"], references)
     if mode == "REF2VA":
         warnings += media_citation_warnings(simple + "\n" + existing_definitions, references)
-    if not unloaded and local_gpu:
+    if not unloaded and local_gpu and not _stays_loaded(backend):
         warnings.append("This server cannot unload its model; it is still holding VRAM on this machine.")
     return {
         "mode": mode,
@@ -457,7 +462,7 @@ def _generate(body, input_directory, release_memory, stop):
         "model": f"{kind}:{name}",
         "saw_images": len(images),
         "vision": sees,
-        "unloaded": unloaded or not local_gpu,
+        "kept_loaded": _stays_loaded(backend), "unloaded": unloaded or not local_gpu,
         "stats": stats,
         "raw": raw,
         # The cards that went in as written, by character number.
@@ -550,10 +555,10 @@ def _find_people(body, input_directory, release_memory, stop):
         release_memory()
     ctx = context_for(8192, [image]) if sets_its_context(kind, name) else 8192
     _cancel_warm(keep=_warm_key(kind, backend, name))
-    if kind != "local":
+    if kind != "local" and not _stays_loaded(backend):
         _FORGE_LOADED.add((backend, name))
     started = time.time()
-    warm = bool(body.get("keep_warm")) and kind != "local"
+    warm = bool(body.get("keep_warm")) and kind != "local" and not _stays_loaded(backend)
     try:
         try:
             raw, _ = backend.chat(name, "", FIND_PEOPLE_PROMPT, [image], {"temperature": 0, "top_p": 1}, ctx, 300, stop,
@@ -574,7 +579,7 @@ def _find_people(body, input_directory, release_memory, stop):
     seconds = round(time.time() - started, 1)
     log_dasiwa("H3 Forge", f"{name} found {len(people)} people in {seconds}s")
     return {"people": people, "model": f"{kind}:{name}", "seconds": seconds,
-            "unloaded": unloaded or not local_gpu,
+            "kept_loaded": _stays_loaded(backend), "unloaded": unloaded or not local_gpu,
             # What the model said instead, when it gave no boxes: the panel shows the start.
             **({} if people else {"raw": str(raw or "")[:300]})}
 
@@ -658,9 +663,9 @@ def _read_cast(body, input_directory, release_memory, stop):
         release_memory()
     _cancel_warm(keep=_warm_key(kind, backend, name))
     ctx = context_for(8192, images) if sets_its_context(kind, name) else 8192
-    if kind != "local":
+    if kind != "local" and not _stays_loaded(backend):
         _FORGE_LOADED.add((backend, name))
-    warm = bool(body.get("keep_warm")) and kind != "local"
+    warm = bool(body.get("keep_warm")) and kind != "local" and not _stays_loaded(backend)
     # A read asked for again comes back a little looser, so it can differ.
     sampling = {"temperature": 0.5 if body.get("redo") else 0.2, "top_p": 0.8}
     extra = {} if kind == "local" else {"max_tokens": unit.get("max_tokens", 240), **_warm_kwargs(kind, warm)}
@@ -688,7 +693,7 @@ def _read_cast(body, input_directory, release_memory, stop):
         raise ForgeError("no_reading", f"{name} did not come back with a description of {what}. "
                          "Scan the picture to try again, or write it yourself.", str(raw or "")[:400])
     return {"number": None if scene else number, "subject": subject if scene else None, "text": text[:CAST_TEXT_MAX], "model": f"{kind}:{name}", "seconds": seconds,
-            "unloaded": unloaded or not local_gpu, "read_from": len(images), "cropped": sum(1 for p in unit["pictures"] if p["crop"])}
+            "kept_loaded": _stays_loaded(backend), "unloaded": unloaded or not local_gpu, "read_from": len(images), "cropped": sum(1 for p in unit["pictures"] if p["crop"])}
 
 
 # ── Continuity drafting ──────────────────────────────────────────────────
@@ -943,7 +948,7 @@ def generate_continuity_draft(metadata, idea, directory, model, settings,
     local_gpu = kind == "local" or _is_this_machine(getattr(backend, "base", "http://127.0.0.1"))
     if release_memory and local_gpu:
         release_memory()
-    if kind != "local":
+    if kind != "local" and not _stays_loaded(backend):
         _FORGE_LOADED.add((backend, name))
     started = time.time()
     try:
@@ -996,7 +1001,7 @@ def generate_continuity_draft(metadata, idea, directory, model, settings,
         warnings += media_citation_warnings(prompt + "\n" + existing_definitions, references)
     return {"prompt": prompt, "structured": structured, "fields": fields, "simple_prompt": prompt, "vision": bool(images), "source_id": metadata.get("clip_id", ""),
             "saw_images": len(images), "audio_analyzed": False, "stats": stats, "warnings": warnings,
-            "unloaded": unloaded or not local_gpu}
+            "kept_loaded": _stays_loaded(backend), "unloaded": unloaded or not local_gpu}
 
 
 # ── Prompt Writer over HTTP ───────────────────────────────────────────────
@@ -1049,7 +1054,7 @@ def write(body, input_directory=None, release_memory=None):
     preset = WRITE_FOR[write_for]
     spec = preset_spec(preset)
     sampling = {"temperature": CREATIVITY[creativity][0], "top_p": 0.9}
-    if kind != "local":
+    if kind != "local" and not _stays_loaded(backend):
         _FORGE_LOADED.add((backend, name))
     try:
         raw, _ = backend.chat(name, spec["system"], writer_text(spec, idea, detail, creativity), images,
@@ -1166,7 +1171,7 @@ def register_routes():
         except Exception as exc:
             log_dasiwa("H3 Forge", f"failed: {exc}")
             return web.json_response({"error": "internal", "message": str(exc)}, status=500)
-        log_dasiwa("H3 Forge", f"{result['model']} wrote a {result['mode']} prompt in {result['stats']['seconds']}s, unloaded={result['unloaded']}")
+        log_dasiwa("H3 Forge", f"{result['model']} wrote a {result['mode']} prompt in {result['stats']['seconds']}s, unloaded={result['unloaded']}, kept_loaded={result['kept_loaded']}")
         return web.json_response(result)
 
     @server.routes.post("/dasiwa/llm/write")

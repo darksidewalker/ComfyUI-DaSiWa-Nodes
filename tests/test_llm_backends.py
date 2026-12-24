@@ -184,20 +184,19 @@ def test_director_local_gguf_uses_shared_messages(monkeypatch, system, images):
         return result
     monkeypatch.setattr(runtime, "_messages_for_llama_cpp", messages)
     sent, released = [], []
-    class Model:
-        def create_chat_completion(self, **kwargs):
-            sent.append(kwargs)
-            yield {"choices":[{"delta":{"content":"done"}}]}
-        def close(self):
-            released.append("closed")
+    def run(config, messages, sampling, cancel):
+        sent.append((config, messages, sampling))
+        return "done"
     monkeypatch.setattr(runtime, "_resolve_model_path", lambda *a, **k: "m.gguf")
-    monkeypatch.setattr(runtime, "_load_llama_cpp_model", lambda *a, **k: SimpleNamespace(model=Model()))
+    monkeypatch.setattr(backend, "run_gguf", run)
+    monkeypatch.setattr(runtime, "_load_llama_cpp_model", lambda *a, **k: pytest.fail("loaded inside ComfyUI"))
     monkeypatch.setattr(runtime, "_release_all_model_memory", lambda: released.append("released"))
     monkeypatch.setattr(backend.Local, "_mmproj", lambda *a: "mmproj.gguf")
     text, _ = backend.Local().chat("m.gguf", system, "idea", images, {}, 8192, 60)
-    assert text == "done" and released == ["closed", "released"]
-    assert built == [expected] and sent[0]["messages"] == expected
-    assert sent[0]["stream"] is True and sent[0]["max_tokens"] == 3500
+    assert text == "done" and released == ["released"]
+    config, messages, sampling = sent[0]
+    assert built == [expected] and messages == expected and sampling["max_tokens"] == 3500
+    assert config["llama_n_ctx"] == 8192 and config.get("llama_mmproj_path") == ("mmproj.gguf" if images else None)
 
 
 def test_shared_gguf_messages_preserve_empty_system_workflow_abi():

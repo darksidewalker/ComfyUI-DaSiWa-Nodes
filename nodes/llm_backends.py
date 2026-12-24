@@ -5,8 +5,11 @@ import hashlib
 import io
 import json
 import os
+import queue
 import random
 import re
+import subprocess
+import sys
 import threading
 import time
 from urllib import error as urlerror
@@ -392,6 +395,8 @@ def pil_images_b64(images):
 
 class Ollama:
     kind = "ollama"
+    # Forge's "Unload model after use": True leaves the model to the server, see backends().
+    keep_loaded = False
 
     def __init__(self, base):
         self.base = base
@@ -422,6 +427,8 @@ class Ollama:
             return set()
 
     def unload(self, name):
+        if self.keep_loaded:
+            return False
         try:
             _http(self.base + "/api/generate", {"model": name, "keep_alive": 0}, timeout=30)
         except Exception:
@@ -453,11 +460,11 @@ class Ollama:
         if images_b64:
             message["images"] = images_b64
         parts, stats = [], {}
-        for line in _stream_lines(self.base + "/api/chat", {
-            "model": name, "stream": True, "think": False, "keep_alive": keep_alive,
-            "messages": [{"role": "system", "content": system}, message],
-            "options": options,
-        }, timeout, cancel):
+        payload = {"model": name, "stream": True, "think": False, "options": options,
+                   "messages": [{"role": "system", "content": system}, message]}
+        if not self.keep_loaded:  # without it the server's own OLLAMA_KEEP_ALIVE decides
+            payload["keep_alive"] = keep_alive
+        for line in _stream_lines(self.base + "/api/chat", payload, timeout, cancel):
             try:
                 chunk = json.loads(line)
                 if not isinstance(chunk, dict):
@@ -563,6 +570,7 @@ def _rejected_chat_parameter(body, payload):
 
 class OpenAICompatible:
     kind = "openai"
+    keep_loaded = False
 
     def __init__(self, base, api_key=""):
         self.base = base
@@ -584,6 +592,8 @@ class OpenAICompatible:
         return set()
 
     def unload(self, name):
+        if self.keep_loaded:
+            return False
         # llama-swap has a per-model unload; a plain llama.cpp server or LM
         # Studio holds its model for the life of the process.
         # llama-swap answers "OK" as plain text, so the status is the answer:
@@ -711,6 +721,77 @@ def _half_dtype():
     return "float16"
 
 
+_GGUF_WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gguf_worker.py")
+
+
+class GgufError(RuntimeError):
+    """What llama-cpp-python raised inside the worker, with its own wording."""
+
+
+def gguf_crashed(code, stage):
+    """The worker died without a word: a native crash, most often GPU memory running out inside llama.cpp."""
+    doing = {"load": "while it was loading", "pictures": "while it was reading the pictures or writing",
+             "write": "while it was writing"}.get(stage, "while it was starting")
+    advice = ("Free GPU memory (close other programs that use the card), untick 'Let the model see the pictures', "
+              if stage == "pictures" else "Free GPU memory (close other programs that use the card), ")
+    return ForgeError("backend", f"The local model crashed {doing} (exit code {code}). ComfyUI keeps running. "
+                                 f"This usually means too little free GPU memory. {advice}"
+                                 "or pick a smaller model or one on a server.")
+
+
+def run_gguf(config, messages, sampling, cancel=None):
+    """The whole answer of one local GGUF request, written by `gguf_worker.py`. Cancel ends the process at once."""
+    request = {"path": config["model_path"], "mmproj": config.get("llama_mmproj_path") or "", "messages": messages,
+               "n_ctx": config["llama_n_ctx"], "n_gpu_layers": config["llama_n_gpu_layers"],
+               "n_threads": config["llama_n_threads"], "chat_format": config["llama_chat_format"], "sampling": sampling}
+    process = subprocess.Popen([sys.executable, "-u", _GGUF_WORKER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    lines = queue.Queue()
+
+    def read():
+        with process.stdout:
+            for line in process.stdout:
+                lines.put(line)
+        lines.put(None)
+    try:
+        threading.Thread(target=read, daemon=True).start()
+        try:
+            process.stdin.write(json.dumps(request).encode("utf-8") + b"\n")
+            process.stdin.flush()
+        except OSError:
+            pass  # it died at once; the exit code below says so
+        parts, stage = [], ""
+        while True:
+            if cancel is not None and cancel.is_set():
+                raise ForgeError("cancelled", CANCELLED)
+            try:
+                line = lines.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if line is None:
+                raise gguf_crashed(process.wait(), stage)
+            message = json.loads(line)
+            if "error" in message:
+                if "access violation" in message["error"].lower():  # Windows: ctypes turns the native crash into an error
+                    raise gguf_crashed("access violation", stage)
+                if message.get("winerror") is not None:
+                    error = OSError(message["error"])
+                    error.winerror = message["winerror"]
+                    raise error
+                raise (OSError if message.get("type") == "OSError" else GgufError)(message["error"])
+            if message.get("done"):
+                return "".join(parts)
+            stage = message.get("stage", stage)
+            parts.append(message.get("text", ""))
+    finally:
+        process.kill()
+        process.wait()
+        try:
+            process.stdin.close()
+        except OSError:
+            pass  # unsent bytes of a worker that is gone
+
+
 class Local:
     """ComfyUI/models/llm, through nodes_llm.py's own loaders."""
     kind = "local"
@@ -803,22 +884,15 @@ class Local:
             if gguf:
                 if images_b64:
                     config["llama_mmproj_path"] = self._mmproj(llm, name)
-                messages = llm._messages_for_llama_cpp(
-                    system, user, images_b64, include_empty_system=True)
-                loaded = llm._load_llama_cpp_model(config, need_vision=bool(images_b64))
-                # Streamed here rather than through _run_llama_cpp_generation so
-                # Cancel can stop it between tokens.
-                parts = []
-                for chunk in loaded.model.create_chat_completion(
-                        messages=messages,
-                        max_tokens=NUM_PREDICT, temperature=temperature, top_p=top_p, stream=True,
+                    if not config["llama_mmproj_path"]:
+                        raise ValueError("This GGUF model cannot see pictures: no mmproj file beside it.")
+                # In a process of its own: a native crash in llama.cpp must not take ComfyUI down.
+                text = run_gguf(config, llm._messages_for_llama_cpp(
+                    system, user, images_b64, include_empty_system=True), {
+                        "max_tokens": NUM_PREDICT, "temperature": temperature, "top_p": top_p,
                         # llama-cpp-python samples with a fixed seed unless given
                         # one, so Regenerate would return the same draft every time.
-                        seed=random.randrange(2**31)):
-                    if cancel is not None and cancel.is_set():
-                        raise ForgeError("cancelled", CANCELLED)
-                    parts.append(((chunk.get("choices") or [{}])[0].get("delta") or {}).get("content") or "")
-                text = "".join(parts)
+                        "seed": random.randrange(2**31)}, cancel)
             else:
                 pil = []
                 if images_b64:
@@ -922,6 +996,12 @@ def backends(settings):
     openai_url = _base_url(settings.get("openai_url"))
     if openai_url:
         out["openai"] = OpenAICompatible(openai_url, str(settings.get("openai_api_key") or "").strip())
+    # Issue #107: by default only a server on this machine unloads, since only there the model
+    # takes the memory the video needs. Models in models/llm are always freed.
+    policy = settings.get("unload_after")
+    for kind in ("ollama", "openai"):
+        if kind in out:
+            out[kind].keep_loaded = policy == "never" or (policy != "always" and not _is_this_machine(out[kind].base))
     return out
 
 

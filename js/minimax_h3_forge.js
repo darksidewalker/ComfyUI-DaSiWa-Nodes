@@ -16,6 +16,7 @@ import { forgeReferences, labelRole, refPromptFields, referenceSnapshot, referen
 const SETTING_OLLAMA = "DaSiWa.H3Forge.OllamaURL";
 const SETTING_OPENAI = "DaSiWa.H3Forge.OpenAIURL";
 const SETTING_OPENAI_KEY = "DaSiWa.H3Forge.OpenAIKey";
+const SETTING_UNLOAD = "DaSiWa.H3Forge.UnloadAfterUse";
 const SECTION = "LLM servers";
 const SHARED = " Used by the H3 Director's Forge and the DaSiWa LLM nodes; press R after changing it to refresh their model lists.";
 app.registerExtension({
@@ -24,12 +25,13 @@ app.registerExtension({
     { id: SETTING_OLLAMA, category: ["DaSiWa", SECTION, "Ollama address"], name: "Ollama address", type: "text", defaultValue: "", tooltip: "Leave empty for Ollama on this computer (http://127.0.0.1:11434). Set it to use Ollama on another machine." + SHARED },
     { id: SETTING_OPENAI, category: ["DaSiWa", SECTION, "OpenAI-compatible server"], name: "OpenAI-compatible server address", type: "text", defaultValue: "", tooltip: "Optional: a llama.cpp server, llama-swap, LM Studio or koboldcpp, e.g. http://127.0.0.1:8080. Empty = off." + SHARED },
     { id: SETTING_OPENAI_KEY, category: ["DaSiWa", SECTION, "OpenAI-compatible API key"], name: "OpenAI-compatible API key", type: "text", defaultValue: "", tooltip: "Only if that server asks for one (llama-server --api-key, llama-swap apiKeys, LM Studio with authentication). Sent only to the address above. Stored in ComfyUI's settings file like every other setting." },
+    { id: SETTING_UNLOAD, category: ["DaSiWa", SECTION, "Unload Forge model after use"], name: "Unload Forge model after use", type: "combo", defaultValue: "local", options: [{ text: "Only when the server is on this machine", value: "local" }, { text: "Always", value: "always" }, { text: "Never", value: "never" }], tooltip: "Whether Forge asks Ollama or llama-swap to unload the model after a draft or a cast read. Never: the video then shares the graphics card with the model if both are on this machine. Only localhost and 127.0.0.1 count as this machine. Models in ComfyUI/models/llm are always unloaded. The LLM nodes have their own cache_mode." },
   ].map(setting => ({ ...setting, sortOrder: 2 })),
 });
 function settingValue(id) {
   try { return app.extensionManager?.setting?.get(id) ?? app.ui?.settings?.getSettingValue(id) ?? ""; } catch { return ""; }
 }
-const forgeSettings = () => ({ ollama_url: settingValue(SETTING_OLLAMA) || "", openai_url: settingValue(SETTING_OPENAI) || "", openai_api_key: settingValue(SETTING_OPENAI_KEY) || "" });
+const forgeSettings = () => ({ ollama_url: settingValue(SETTING_OLLAMA) || "", openai_url: settingValue(SETTING_OPENAI) || "", openai_api_key: settingValue(SETTING_OPENAI_KEY) || "", unload_after: settingValue(SETTING_UNLOAD) || "local" });
 const SOURCE_NAME = { local: "ComfyUI models/llm (loads inside ComfyUI)", ollama: "Ollama", openai: "OpenAI-compatible server" };
 const NO_MODELS = "No models found. Easiest fix: put a vision model folder (for example Qwen3-VL-8B-Instruct from Hugging Face) in ComfyUI/models/llm and reopen Forge. Or install Ollama and run: ollama pull qwen3-vl:8b. Other servers: Settings > DaSiWa > H3 Forge.";
 
@@ -430,7 +432,7 @@ async function open(node) {
         // read fresh, cards the person edited included (PromptForge, 14 Oct 2026).
         if (JSON.stringify(savedCards()) === cardBefore) for (const n of numbers) { const l = liveOf(n); l.force = true; l.failedSig = null; }
         commit(data.people.map((p, i) => ({ n: numbers[i], box: p.box })));
-        note.textContent = `Found ${data.people.length} ${data.people.length === 1 ? "person" : "people"} in ${data.seconds}s${data.unloaded ? "" : " (model still loaded)"}. Drag, resize or renumber any box that is off.`;
+        note.textContent = `Found ${data.people.length} ${data.people.length === 1 ? "person" : "people"} in ${data.seconds}s${data.kept_loaded || data.unloaded ? "" : " (model still loaded)"}. Drag, resize or renumber any box that is off.`;
       } catch (err) {
         note.textContent = err.message;
       } finally {
@@ -1214,8 +1216,8 @@ async function open(node) {
       const seen = data.easy ? (data.saw_images ? ` · picture labels used, and looked at ${data.saw_images} picture${data.saw_images === 1 ? "" : "s"}`
           : seePictures.checked && data.vision === false ? " · this model cannot see images, so it used the picture labels only"
           : " · picture labels used (no images sent to the writer)") : data.saw_images ? ` · looked at ${data.saw_images} picture${data.saw_images === 1 ? "" : "s"}` : continuity ? " · text context only (no tail images)" : refs.some(r => r.kind === "image") && data.vision === false ? " · this model cannot see images, so it wrote from your idea only" : "";
-      const warned = [...(data.warnings || []), ...(data.unloaded ? [] : ["WARNING: model still loaded"])];
-      setStatus(`Done in ${data.stats.seconds}s${data.stats.output_tokens ? ` · ${data.stats.output_tokens} tokens` : ""}${seen}${warned.length ? " · " + warned.join(" · ") : " · model unloaded"}`, warned.length > 0);
+      const warned = [...(data.warnings || []), ...(data.kept_loaded || data.unloaded ? [] : ["WARNING: model still loaded"])];
+      setStatus(`Done in ${data.stats.seconds}s${data.stats.output_tokens ? ` · ${data.stats.output_tokens} tokens` : ""}${seen}${warned.length ? " · " + warned.join(" · ") : data.kept_loaded ? " · model kept loaded" : " · model unloaded"}`, warned.length > 0);
     } catch (err) {
       setStatus(err.message, true);
     } finally {

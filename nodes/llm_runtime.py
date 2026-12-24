@@ -37,6 +37,7 @@ _RESAMPLE_FILTERS = {
     "lanczos": _PIL_LANCZOS,
 }
 
+from .gguf_worker import open_llama
 # Backwards-compatible helper aliases; specifications have a single owner.
 from .llm_prompt_presets import (
     _BASE_OUTPUT_RULES,
@@ -428,33 +429,6 @@ def _load_llama_cpp_model(config, need_vision):
     mmproj = config.get("llama_mmproj_path") or ""
     if need_vision and not mmproj:
         raise ValueError("The llama.cpp backend currently supports text-only GGUF models.")
-    try:
-        from llama_cpp import Llama
-    except ImportError as exc:
-        raise ImportError(
-            "GGUF loading requires llama-cpp-python. Install a CUDA-enabled build in the ComfyUI environment."
-        ) from exc
-    chat_handler = None
-    if need_vision:
-        try:
-            from llama_cpp.llama_chat_format import MTMDChatHandler
-        except ImportError as exc:
-            raise ImportError(
-                "GGUF vision needs llama-cpp-python 0.3.26 or newer. Update it in the ComfyUI environment."
-            ) from exc
-        chat_handler = MTMDChatHandler(clip_model_path=mmproj, verbose=False)
-        try:
-            # mtmd logs through its own hook, not llama.cpp's, and prints the
-            # whole prompt on every image. Route it through llama-cpp-python's
-            # filtered logger so verbose=False keeps the console quiet.
-            import ctypes
-            from llama_cpp import mtmd_cpp
-            from llama_cpp._logger import llama_log_callback
-            mtmd_cpp.mtmd_log_set(llama_log_callback, ctypes.c_void_p(0))
-            mtmd_cpp.mtmd_helper_log_set(llama_log_callback, ctypes.c_void_p(0))
-        except Exception:
-            pass
-
     cache_key = (
         config["model_path"], config["llama_n_ctx"], config["llama_n_gpu_layers"],
         config["llama_n_threads"], config["llama_chat_format"], mmproj if need_vision else "",
@@ -462,19 +436,9 @@ def _load_llama_cpp_model(config, need_vision):
     if config["cache_mode"] == "cached" and cache_key in _LLM_CACHE:
         return _LLM_CACHE[cache_key]
 
-    kwargs = {
-        "model_path": config["model_path"],
-        "n_ctx": config["llama_n_ctx"],
-        "n_gpu_layers": config["llama_n_gpu_layers"],
-        "verbose": False,
-    }
-    if config["llama_n_threads"] > 0:
-        kwargs["n_threads"] = config["llama_n_threads"]
-    if config["llama_chat_format"]:
-        kwargs["chat_format"] = config["llama_chat_format"]
-    if chat_handler is not None:
-        kwargs["chat_handler"] = chat_handler
-    loaded = _LoadedLLM(model=Llama(**kwargs), tokenizer=None, processor=None, is_vision=chat_handler is not None)
+    model = open_llama(config["model_path"], mmproj if need_vision else "", config["llama_n_ctx"],
+                       config["llama_n_gpu_layers"], config["llama_n_threads"], config["llama_chat_format"])
+    loaded = _LoadedLLM(model=model, tokenizer=None, processor=None, is_vision=need_vision)
     if config["cache_mode"] == "cached":
         _LLM_CACHE[cache_key] = loaded
     return loaded
