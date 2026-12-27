@@ -401,11 +401,15 @@ function patchQueuePrompt() {
 }
 
 function applyAllSwitches() {
-    const allNodes = nodesInGraphTree(app.graph);
-    for (const n of allNodes) {
-        if (n.type === NODE_TYPE) applySwitch(n);
+    let changed = false;
+    for (const n of nodesInGraphTree(app.graph)) {
+        if (n.type === NODE_TYPE && applySwitch(n)) changed = true;
     }
-    app.graph?.setDirtyCanvas?.(true, true);
+    // Redraw only for a real mode change. This runs right before every prompt
+    // is sent, and a full canvas redraw there can delay the /prompt reply past
+    // a fast node's "executed" event, whose output the frontend then drops
+    // (issue #114: empty or stale Preview as Text).
+    if (changed) app.graph?.setDirtyCanvas?.(true, true);
 }
 
 function patchGraphToPrompt() {
@@ -455,11 +459,13 @@ function syncTargetSlots(node) {
 /**
  *   "true -> active"  => targets ACTIVE when enabled=true
  *   "false -> active" => targets ACTIVE when enabled=false
+ *
+ * Returns true when at least one target's mode changed.
  */
 function applySwitch(switchNode) {
     const triggerW = getWidget(switchNode, "trigger_on");
     const actionW  = getWidget(switchNode, "action");
-    if (!triggerW || !actionW) return;
+    if (!triggerW || !actionW) return false;
 
     const enabled        = readEnabled(switchNode);
     const triggerOn      = triggerW.value ?? "";
@@ -479,15 +485,20 @@ function applySwitch(switchNode) {
     });
 
     const graph = switchNode.graph ?? app.graph;
-    if (!graph) return;
+    if (!graph) return false;
 
+    let changed = false;
     const targetIds = getTargetNodeIds(switchNode);
     const allNodes  = graph._nodes ?? graph.nodes ?? [];
 
     for (const id of targetIds) {
         const target = allNodes.find((n) => n.id === id);
-        if (target) target.mode = targetMode;
+        if (target && target.mode !== targetMode) {
+            target.mode = targetMode;
+            changed = true;
+        }
     }
+    return changed;
 }
 
 // ── propagate to downstream chained switches ────────────────────────────

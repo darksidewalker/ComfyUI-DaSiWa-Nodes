@@ -2,9 +2,11 @@
 
 Collection-wide news and change history for the DaSiWa Custom Nodes — one place to see what changed across every node. Per-node deep dives (UI guides, wiring, options) stay in their own docs, linked from the README.
 
-This changelog covers **2026-07-05 → 2026-12-06**. Older history lives in the git log. Entries within each section are listed **newest first**.
+This changelog covers **2026-07-05 → 2026-12-27**. Older history lives in the git log. Entries within each section are listed **newest first**.
 
 ## News
+
+- **Preview as Text no longer stays empty or stale because of the pack (0.5.94, [#114](https://github.com/darksidewalker/ComfyUI-DaSiWa-Nodes/issues/114)):** the Node Status Switch script redrew the whole canvas right before every run, even in workflows without a switch. On fast workflows the result then reached the browser before ComfyUI had processed the reply to the run request, and the ComfyUI frontend drops such a result. The script now redraws only when a switch really changes a node. In a test with ComfyUI 0.50.0 and frontend 1.62.3, wrong previews fell from more than half of the runs to about 1 in 100, the rate without the pack: that rest is in the ComfyUI frontend itself ([#24332](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24332)). DEAS does not use this node.
 
 - **Security: the pack's web routes refuse other websites, and the LTX Director stays in the input folder (0.5.93). Please update.** ComfyUI blocks requests from other websites by default, but `--enable-cors-header` switches that off (DEAS starts ComfyUI with it). A page open in the browser could then make Prompt Forge send a picture from the input folder to a server of its choice, upload files or switch the System Monitor off. Every pack route now answers 403 to another website (`nodes/_routes.py`; a CI test fails for a route without it). Access by host name, DNS name or reverse proxy keeps working, and an origin you allow with `--enable-cors-header` stays allowed. If a plain-HTTP proxy changes the Host header, let it send `X-Forwarded-Host`. **In every setup**, `/dasiwa_ltx_director_check_file` told whether any file on the PC exists, and `/dasiwa_ltx_director_get_audio` read media outside the input folder and wrote a WAV beside it; both, and the media of a Director timeline, are now limited to the input folder (links you put there are still followed). *Open workspace folder* is a POST. LLM server addresses with a user name, query or fragment are refused in Forge too, as in the workflow nodes.
 
@@ -312,6 +314,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.5.94 | 12-27 | Status Switch: no canvas redraw before every run, which left Preview as Text empty or stale (#114) |
 | 0.5.77 | 12-08 | Fix: `nodes/_routes.py` resolves the live server at decoration time instead of pinning it at import (stale-server 404s in the wildcard route tests since 0.5.74); CI green |
 | 0.5.76 | 12-08 | Fix #106: the RelayVSR Memory Saver docstring's surrogate-pair emoji escape broke the whole pack import on Python 3.13+; new Python-portability gate (CI matrix 3.10–3.14) |
 | 0.5.75 | 12-08 | Fix: startup logging reconfigures the live stdout/stderr (ComfyUI's LogInterceptor wrapper kept print() on cp1252) plus a replace-encoding fallback — the 🐈 banner no longer kills the whole pack import on de-DE Windows consoles |
