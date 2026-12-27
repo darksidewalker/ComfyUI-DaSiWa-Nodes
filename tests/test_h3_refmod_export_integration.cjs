@@ -13,7 +13,8 @@ test('Forge retains distinct saved member descriptions, including deliberately e
   const row = { slot: 1, name: 'bundle', description: 'Common Director description' };
   const entry = { name: 'bundle', description: 'Bundle overview', kinds: ['image', 'image', 'audio'],
     members: [{ kind: 'image', description: 'First picture' }, { kind: 'image', description: 'Second picture' }, { kind: 'audio', description: '' }] };
-  const context = vm.createContext({ state: { refmods: [row] }, refModLibrary: { entries: [entry] },
+  const helpers = vm.runInNewContext(fs.readFileSync(path.join(root, 'js/minimax_h3_forge_state.js'), 'utf8').replace(/^export /gm, '') + '\n({ refModRole, refModDescription })');
+  const context = vm.createContext({ ...helpers, state: { refmods: [row] }, refModLibrary: { entries: [entry] },
     continuityContext: () => null, mode: () => 'REF2VA', node: {}, forgeItems: () => [],
     forgeReferences: () => [{ id: 'current', instructions: 'Current image' }] });
   vm.runInContext(source.slice(start, end) + '\nglobalThis.references = forgeRefs;', context);

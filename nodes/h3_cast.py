@@ -502,3 +502,32 @@ def framed_cast_lines(cast, given):
         return []
     return ["", "Cast, as the person describes them. Keep everyone looking like this in every shot, and never contradict it:", *lines]
 
+
+def reference_card_lines(references, given):
+    """The cards where the writer numbers the subjects itself: REF2VA with a
+    video, sound or saved reference beside the pictures, and a continuation.
+    Each is named by its pictures, never by a <Subject N> tag, which the writer
+    or the approved definitions decide."""
+    cast = easy_cast(references)
+    texts = carded_tags(cast, given)
+    lines = []
+    for s in cast["subjects"]:
+        text = texts.get(s["tag"])
+        if not text:
+            continue
+        if s["kind"] == "character":
+            shown = [f"<Picture {n}>" for n in s["pictures"]]
+            shown += [f"<Picture {p['picture']}>" + (f" ({place_word(p['position'])})" if p.get("position") else "")
+                      for p in [*s.get("placements", []), *s.get("in_frames", [])]]
+            who = f'"Subject {s["number"]}" of the idea, shown in {_join_and(shown)}'
+        else:
+            who = f"{s['name']}, shown in {_join_and([f'<Picture {n}>' for n in s['pictures']])}"
+        lines.append(f"- {_cap(who)}: {written_look(text)}")
+    for u in cast["uses"]:
+        text = texts.get(f"<Picture {u['picture']}>")
+        if text:
+            lines.append(f"- {'The pose' if u['which'] == 'pose' else 'What is used'} from <Picture {u['picture']}>: {written_look(text)}")
+    if not lines:
+        return []
+    return ["", "Cast cards: how the person describes the reference pictures. Use them for the definition of the subject that cites "
+            "the picture. The numbers are the idea's own labels, not <Subject N> tags:", *lines]

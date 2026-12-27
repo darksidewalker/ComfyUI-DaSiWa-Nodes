@@ -7,7 +7,7 @@ const { test } = require('node:test');
 function helpers() {
   const file = path.join(__dirname, '..', 'js', 'minimax_h3_forge_state.js');
   const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/^export /gm, '') : '';
-  return vm.runInNewContext(source + '\n({ forgeReferences: typeof forgeReferences === "function" ? forgeReferences : null, referenceInstructions: typeof referenceInstructions === "function" ? referenceInstructions : null, refPromptFields: typeof refPromptFields === "function" ? refPromptFields : null, refTemplate: typeof refTemplate === "function" ? refTemplate : null, inheritedDefinitions: typeof inheritedDefinitions === "function" ? inheritedDefinitions : null, referenceSnapshot: typeof referenceSnapshot === "function" ? referenceSnapshot : null, referenceTags: typeof referenceTags === "function" ? referenceTags : null })');
+  return vm.runInNewContext(source + '\n({ refModRole, refModDescription, forgeReferences: typeof forgeReferences === "function" ? forgeReferences : null, referenceInstructions: typeof referenceInstructions === "function" ? referenceInstructions : null, refPromptFields: typeof refPromptFields === "function" ? refPromptFields : null, refTemplate: typeof refTemplate === "function" ? refTemplate : null, inheritedDefinitions: typeof inheritedDefinitions === "function" ? inheritedDefinitions : null, referenceSnapshot: typeof referenceSnapshot === "function" ? referenceSnapshot : null, referenceTags: typeof referenceTags === "function" ? referenceTags : null })');
 }
 
 test('pose intent survives a serialized timeline and is not a new subject group', () => {

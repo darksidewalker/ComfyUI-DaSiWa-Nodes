@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { openDaSiWaRefModExport } from "./refmod_export.js";
 import { openClipAssembly } from "./minimax_h3_clips.js";
-import { forgeReferences, refPromptFields, refTemplate, inheritedDefinitions, referenceSnapshot } from "./minimax_h3_forge_state.js";
+import { forgeReferences, refPromptFields, refTemplate, inheritedDefinitions, referenceSnapshot, refModDescription, refModRole } from "./minimax_h3_forge_state.js";
 import { CONTINUITY_DEFAULTS as DEFAULT_CONTINUITY, continuityTiming, normalizeContinuity, installSegmentGraphValidation, newContinuitySession, sourceId as continuitySourceId } from "./minimax_h3_continuity.js";
 
 let h3VaeErrorPopupInstalled = false;
@@ -413,14 +413,38 @@ function install(node) {
         const grid = document.createElement("div"); grid.className = "ds-h3-refmod-grid";
         const field = (headline, description, control) => { const label = document.createElement("label"); label.className = "ds-h3-refmod-field"; const name = document.createElement("strong"); name.textContent = headline; const hint = document.createElement("span"); hint.textContent = description; label.append(name, control, hint); return label; };
         const select = document.createElement("select"); select.append(new Option("Select a saved RefMod…", "")); for (const entry of refModLibrary.entries) select.append(new Option(entry.name, entry.name)); select.value = row.name || "";
-        select.onchange = () => { row.name = select.value; const entry = refModLibrary.entries.find(item => item.name === row.name); if (entry) { row.description = entry.description || ""; row.media_type = entry.kind; } else delete row.media_type; row.enabled = Boolean(row.name); emit(); redraw(); render(); };
+        select.onchange = () => { row.name = select.value; const entry = refModLibrary.entries.find(item => item.name === row.name); if (entry) { row.description = entry.description || ""; row.media_type = entry.kind; } else delete row.media_type; delete row.forge_role; delete row.forge_who; row.enabled = Boolean(row.name); emit(); redraw(); render(); };
         const strength = document.createElement("input"); strength.type = "number"; strength.min = "0"; strength.max = "1"; strength.step = "0.05"; strength.value = row.strength ?? 1; strength.onchange = () => { const parsed = Number(strength.value); row.strength = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1; strength.value = row.strength; emit(); updateRefModActiveBadge(); render(); };
         const enabledWrap = document.createElement("span"); enabledWrap.className = "ds-h3-refmod-toggle"; const enabled = document.createElement("input"); enabled.type = "checkbox"; enabled.checked = row.enabled !== false; enabled.onchange = () => { row.enabled = enabled.checked; emit(); redraw(); render(); }; const enabledText = document.createElement("span"); enabledText.textContent = enabled.checked ? "Enabled" : "Disabled"; enabledWrap.append(enabled, enabledText);
         const description = document.createElement("textarea"); description.value = row.description || ""; description.placeholder = "Describe the person, character, motion, voice, or concept represented by this reference."; description.rows = 3; description.oninput = () => { row.description = description.value; emit(); };
+        // What Prompt Forge is told this reference is for (issue #112). The
+        // native <Picture N> / <Video N> tag and the conditioning stay the same.
+        const entry = refModLibrary.entries.find(item => item.name === row.name);
+        const kinds = entry?.kinds?.length ? entry.kinds : [entry?.kind || row.media_type];
+        const roleFields = [];
+        if (row.name && kinds.some(kind => kind === "image" || kind === "video")) {
+          const role = document.createElement("select");
+          role.title = "Auto: a video lends motion, a picture shows a subject. Identity: only who or what it shows, never motion, pacing or cuts. Motion: only structure (videos). Custom: only what the prompt description says.";
+          role.append(new Option("Auto", ""), new Option("Identity / Subject", "subject"));
+          if (kinds.includes("video")) role.append(new Option("Motion", "motion"));
+          role.append(new Option("Custom (needs a description)", "custom"));
+          role.value = row.forge_role || ""; if (role.selectedIndex < 0) role.value = "";
+          role.onchange = () => { if (role.value) row.forge_role = role.value; else delete row.forge_role; if (role.value !== "subject") delete row.forge_who; emit(); redraw(); render(); };
+          roleFields.push(field("Role in Prompt Forge", "What Forge writes this reference is for. Does not change how the file is sent to the video model.", role));
+          if (row.forge_role === "subject") {
+            const who = document.createElement("select");
+            who.title = "References with the same Subject number are one person, also pictures labelled in Forge.";
+            who.append(new Option("Not set", "")); for (let n = 1; n <= 32; n += 1) who.append(new Option(`Subject ${n}`, String(n)));
+            who.value = row.forge_who || ""; if (who.selectedIndex < 0) who.value = "";
+            who.onchange = () => { if (who.value) row.forge_who = who.value; else delete row.forge_who; emit(); render(); };
+            roleFields.push(field("Subject", "Which subject it shows. Same number as another reference: one and the same person.", who));
+          }
+        }
         grid.append(
           field("Reference library", "Select a standalone .safetensors RefMod from models/refmods. Subfolders appear as paths.", select),
           field("Reference strength", "Controls how strongly this saved latent influences generation. 1 is full strength; 0 disables it.", strength),
           field("Use reference", "Include this reference in the next generation without removing its saved settings.", enabledWrap),
+          ...roleFields,
           field("Prompt description", "Workflow-owned context for what the reference represents. This overrides the file description.", description),
         );
         card.append(grid); content.append(card);
@@ -869,7 +893,7 @@ function install(node) {
     const definitions = [], retention = [], roles = [];
     let hasVisual = false, hasAudio = false;
     const note = value => String(value || "").trim().replace(/\s+/g, " ");
-    const add = (kind, role, description, source) => {
+    const add = (kind, role, description, source, intent = "") => {
       const label = `<${{ image: "Picture", video: "Video", audio: "Audio" }[kind]} ${++counts[kind]}>`;
       const detail = note(description);
       definitions.push(`${label} ${role}${source ? ` (${source})` : ""}${detail ? ` User description: ${detail}` : ""}.`);
@@ -879,8 +903,8 @@ function install(node) {
         roles.push(`${label} for audio guidance`);
       } else {
         hasVisual = true;
-        retention.push(`${label} (${kind === "video" ? "visual structure" : "visual guidance"}): weak_reference - use the reference without assuming that its content is copied or preserved as an exact frame.`);
-        roles.push(`${label} for ${kind === "video" ? "visual motion and timing guidance" : "visual guidance"}`);
+        retention.push(`${label} (${intent === "subject" ? "visual identity" : kind === "video" && intent !== "custom" ? "visual structure" : "visual guidance"}): weak_reference - use the reference without assuming that its content is copied or preserved as an exact frame.`);
+        roles.push(`${label} for ${intent === "subject" ? "the subject's identity only" : kind === "video" && intent !== "custom" ? "visual motion and timing guidance" : "visual guidance"}`);
       }
       return label;
     };
@@ -900,7 +924,10 @@ function install(node) {
       const kinds = Array.isArray(entry?.kinds) && entry.kinds.length ? entry.kinds : [entry?.kind || row.media_type];
       for (const kind of kinds) {
         if (!["image", "video", "audio"].includes(kind)) continue;
-        add(kind, `is a saved ${kind} reference`, row.description || entry?.description, `RefMod ${row.slot}`);
+        const intent = refModRole(row, kind);
+        const chosen = intent.key ? intent.role : "";
+        const what = chosen === "subject" ? `is a saved ${kind} reference that shows only the identity${intent.who ? ` of Subject ${intent.who[0]}` : " of a subject"}` : `is a saved ${kind} reference`;
+        add(kind, what, row.description || entry?.description, `RefMod ${row.slot}`, chosen);
       }
     }
     if (!definitions.length) return null;
@@ -2122,7 +2149,11 @@ function install(node) {
       if (!entry) continue; // Missing files are also skipped by the Director backend.
       const kinds = Array.isArray(entry.kinds) && entry.kinds.length ? entry.kinds : [entry.kind];
       kinds.forEach((kind, member) => {
-        if (["image", "video", "audio"].includes(kind)) refs.push({ id: `refmod-${row.slot}-${row.name}-${member}-${kind}`, kind, role: kind === "video" ? "motion" : "subject", stream: kind === "video" ? "video" : undefined, instructions: String(entry.members?.[member]?.description ?? (row.description || entry.description || "")), saved_reference: true });
+        if (["image", "video", "audio"].includes(kind)) {
+          // The chosen role is part of the identity: definitions written for another role are not inherited.
+          const { key, ...intent } = refModRole(row, kind);
+          refs.push({ id: `refmod-${row.slot}-${row.name}-${member}-${kind}${key}`, kind, ...intent, stream: kind === "video" ? "video" : undefined, instructions: refModDescription(row, entry, member), saved_reference: true });
+        }
       });
     }
     return refs;

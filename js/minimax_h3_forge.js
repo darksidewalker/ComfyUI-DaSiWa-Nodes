@@ -461,7 +461,9 @@ async function open(node) {
   // one they edited is only marked out of date, never overwritten. Saved with
   // the node (properties.dasiwaH3ForgeCast), so a shared workflow carries them.
   const CAST_KEY = "dasiwaH3ForgeCast", CAST_MAX = 600;
-  const castOn = !continuity && refs.length > 0 && (mode === "REF2VA" ? refs.some(r => r.kind === "image" && r.easy_role) : !!BASE_ROLE[mode]);
+  // In a continuation too, when it uses the REF2VA references (refs is empty
+  // otherwise). The other modes' frames are not reused there.
+  const castOn = refs.length > 0 && (mode === "REF2VA" ? refs.some(r => r.kind === "image" && r.easy_role) : !continuity && !!BASE_ROLE[mode]);
   const live = new Map();
   let castTimer = null, castBusy = false, castHeld = 0, castNoVision = false;
   // Find people and Generate wait for a card being read and hold the queue
@@ -482,7 +484,7 @@ async function open(node) {
   const castNotice = el("span", { className: "muted" });
   autoCast.addEventListener("change", () => { remember({ auto_cast: autoCast.checked }); renderCast(); });
   const castWrap = el("div", { className: "field cast", hidden: true }, el("label", { textContent: "Cast and scene" }),
-    el("span", { className: "muted", textContent: "One card per character, and one for the place, the style and each pose, read from their pictures (a character from their box, where they have one) with the model picked below. Edit a card and it is used as written. An empty card is drafted as before." }),
+    el("span", { className: "muted", textContent: "One card per character, and one for the place, the style and each pose, read from their pictures (a character from their box, where they have one) with the model picked below. Edit a card and it is used as written. An empty card is drafted as before." + (continuity ? " In a continuation the cards describe looks only: the source ending and the next action decide what happens." : "") }),
     el("label", { title: "Automatically read empty or unchanged cards with the selected vision model. This sends pictures independently of the draft's vision checkbox. Turn off to use manual scans or descriptions only." }, autoCast, " Read Cast automatically"), castNotice,
     castCards);
   // Card keys: a character's number, or "place", "style" and "pose:<item id>"
@@ -542,13 +544,21 @@ async function open(node) {
     return JSON.stringify([idea, castRefs(n).map(r => [r.path, kindsOf(r).filter(k => !k.endsWith("-frame")).join(","), (r.boxes || []).find(b => b.n === n)?.box ?? null,
       peopleIn(r).indexOf(n), peopleIn(r).length, r.who_axis ?? "", r.instructions || "", r.keep || "", r.drop || ""])]);
   }
+  // A continuation's text is the next action, not a new idea about the
+  // pictures: a card stays current there while its pictures and notes do, so
+  // moving on to the next clip reads only what is new or changed.
+  function sameSig(saved, now) {
+    if (saved === now) return true;
+    if (!continuity || !saved || !now) return false;
+    try { return JSON.stringify(JSON.parse(saved)[1]) === JSON.stringify(JSON.parse(now)[1]); } catch { return false; }
+  }
   function needsRead(key) {
     const e = cardOf(key), l = liveOf(key), sig = castSig(key);
     if (l.reading || !cardRefs(key).length) return false;
     if (l.force) return true;
     if (!autoCast.checked || castNoVision) return false;
-    if (e.edited || l.failedSig === sig) return false;
-    return !e.text || e.sig !== sig;
+    if (e.edited || sameSig(l.failedSig, sig)) return false;
+    return !e.text || !sameSig(e.sig, sig);
   }
   function renderCast() {
     if (closed) return;
@@ -608,7 +618,7 @@ async function open(node) {
       if (!res.ok && data.error === "no_vision") { castNoVision = true; castNotice.textContent = data.message; }
       if (!res.ok) throw new Error(data.message || res.statusText);
       // Typed into while it was being read: what they typed stays.
-      if (!l.typedDuring && !closed && live.get(key) === l && castKeys().includes(key) && castSig(key) === sig && modelSel.value === readingModel) { saveCard(key, { text: String(data.text || "").slice(0, CAST_MAX), edited: false, sig }); refsChanged(); }
+      if (!l.typedDuring && !closed && live.get(key) === l && castKeys().includes(key) && sameSig(sig, castSig(key)) && modelSel.value === readingModel) { saveCard(key, { text: String(data.text || "").slice(0, CAST_MAX), edited: false, sig }); refsChanged(); }
       l.failedSig = null;
     } catch (err) {
       l.error = err.message;
@@ -656,7 +666,7 @@ async function open(node) {
     if (document.activeElement !== text && text.value !== e.text) text.value = e.text;
     text.disabled = !!running || draftWaiting;
     card.querySelector(".cast-count").textContent = `${e.text.length}/${CAST_MAX}`;
-    const stale = !!e.text && e.sig !== castSig(key);
+    const stale = !!e.text && !sameSig(e.sig, castSig(key));
     card.dataset.state = l.reading ? "reading" : l.error ? "error" : stale && e.edited ? "stale" : "";
     const scene = isScene(key);
     card.querySelector(".cast-status").textContent = l.reading ? (scene ? "Reading the picture…" : "Reading their pictures…")
@@ -712,7 +722,7 @@ async function open(node) {
   // The cards with text, for the draft: used as written.
   function castForDraft() {
     const out = {};
-    for (const key of castKeys()) { const card = cardOf(key), t = card.text.trim(), k = requestKey(key); if (t && k && (card.edited || card.sig === castSig(key))) out[k] = t; }
+    for (const key of castKeys()) { const card = cardOf(key), t = card.text.trim(), k = requestKey(key); if (t && k && (card.edited || sameSig(card.sig, castSig(key)))) out[k] = t; }
     return out;
   }
   if (continuity) box.append(el("div", { className: "muted", textContent: "The source ending and Duration guide this draft. A vision model uses tail frames internally; audio is not analyzed. Review the result, then Apply to node." }));
@@ -939,7 +949,7 @@ async function open(node) {
         paint();
         roleCell = el("span", { className: "pick" }, roleButtons, whoButtons);
       } else {
-        roleCell = el("span", { className: "muted", textContent: ref.saved_reference ? "saved reference" : ref.kind === "image" ? BASE_ROLE[mode] || "frame" : ref.kind === "video" ? `motion · ${ref.stream}` : "voice" });
+        roleCell = el("span", { className: "muted", textContent: ref.saved_reference ? `saved reference${ref.kind === "audio" ? "" : ref.role === "subject" ? ` · identity${ref.who?.length ? ` of Subject ${ref.who[0]}` : ""}` : ` · ${ref.role}`}` : ref.kind === "image" ? BASE_ROLE[mode] || "frame" : ref.kind === "video" ? `motion · ${ref.stream}` : "voice" });
       }
       const notes = el("div", { className: "field ref-notes" });
       instructions = el("textarea", { value: ref.instructions || "", maxLength: 4000, rows: 2, placeholder: INSTRUCTIONS_HINT[ref.easy_role] || (ref.role === "pose" ? INSTRUCTIONS_HINT.pose : "What should this reference contribute? (optional)"), oninput: e => { ref.instructions = e.target.value; persistReference(ref, { forge_instructions: ref.instructions }); } });
@@ -1169,7 +1179,7 @@ async function open(node) {
     const rows = shotRows();
     if (!text && !continuity && !rows.some(r => r.trim())) { setStatus("Write the idea first.", true); return; }
     const missing = refs.find(r => r.role === "custom" && !r.instructions.trim() && !r.easy_role);
-    if (missing) { setStatus("Custom reference: describe what this image should contribute, or choose a preset role.", true); return; }
+    if (missing) { setStatus(missing.saved_reference ? "Custom RefMod: write its prompt description in the REFMOD overlay, or choose another role there." : "Custom reference: describe what this image should contribute, or choose a preset role.", true); return; }
     genBtn.disabled = true;
     draftWaiting = true; setControlsDisabled(true);
     if (castBusy) setStatus("Waiting for the Cast card being read, then writing…");

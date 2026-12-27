@@ -41,6 +41,8 @@ _ROLE_NOTE = {
     # It is its own subject in Subject definitions, and its retention line is
     # attribute_transfer — the movement, transferred to a different subject.
     "one_motion": lambda l: f"one motion — only one movement is copied from {l}, not the whole clip: it is its own subject, written \"<Subject N> is the motion of … in {l}, performed by <Subject M>\", and its retention line is attribute_transfer; no standalone {l} line",
+    # A saved video that only shows who someone is (issue #112).
+    "identity": lambda l: f"identity — {l} only shows who or what a subject is: define a <Subject N> from it and cite {l} as its source, also in retention_analysis; it supplies no motion, camera, pacing or cuts; no standalone {l} line",
     "subject": lambda l: f"subject — define a <Subject N> from it and cite {l} as its source; no standalone {l} line",
     "style": lambda l: f"style — rendering only, not its content: define a style <Subject N> citing {l}; no standalone {l} line",
 }
@@ -135,6 +137,26 @@ def _group_line(group, references):
     return "- " + " · ".join(bits)
 
 
+def _native_tag(references):
+    """Each picture's or video's own tag, by its place in the list."""
+    counts, tags = {"Picture": 0, "Video": 0}, []
+    for ref in references:
+        label = "Picture" if ref.get("kind") == "image" else "Video" if ref.get("kind") == "video" and ref.get("stream") != "audio" else None
+        if label:
+            counts[label] += 1
+        tags.append(f"<{label} {counts[label]}>" if label else None)
+    return tags
+
+
+def _shows_only(ref):
+    """The one Subject number a reference shows, or None."""
+    if ref.get("kind") == "image" and (ref.get("easy_role") or ref.get("picture_kinds")):
+        who = picture_who(ref) if "character" in picture_kinds(ref) else []
+    else:
+        who = ref.get("who") if ref.get("saved_reference") and ref.get("role") == "subject" else None
+    return who[0] if isinstance(who, list) and len(who) == 1 else None
+
+
 def format_references(references, mode):
     """Director label lines for each reference, and the labels of the pictures."""
     paired_total = sum(r.get("kind") == "video" and r.get("stream") == "both" and not r.get("saved_reference") for r in references)
@@ -147,7 +169,8 @@ def format_references(references, mode):
         for group in picture_groups(references):
             for n in group["pictures"]:
                 grouped[n] = group
-    for ref in references:
+    own_tags = _native_tag(references)
+    for at, ref in enumerate(references):
         kind = ref.get("kind")
         labels = _STREAM_EMITS.get(ref.get("stream"), ["Video"]) if kind == "video" else [_KIND_LABEL.get(kind, "Picture")]
         video_index = counters["Video"] + 1 if "Video" in labels else None
@@ -182,6 +205,8 @@ def format_references(references, mode):
                 # Subject definitions to carry it, so the clip is structure.
                 if base_mode and role == "one_motion":
                     role = "motion"
+                if role == "subject" and label == "Video":
+                    role = "identity"
                 note = (_BASE_NOTE.get(role) if base_mode else None) or _ROLE_NOTE.get(role)
                 bits.append(note(tag) if note else f"role: {role or 'UNLABELLED'}")
                 if role == "custom" and not ref.get("instructions"):
@@ -190,6 +215,13 @@ def format_references(references, mode):
                     bits[-1] = f"endpoint — {tag} remains the mode's actual target frame; reference intent cannot override first/last-frame alignment"
                 if role == "one_motion" and label == "Video" and isinstance(ref.get("who"), list) and ref["who"]:
                     bits.append(f"performed by: {', '.join(f'Subject {n}' for n in dict.fromkeys(ref['who']))}")
+                # A saved reference that names its Subject: the number is the
+                # person's own label, and the same number is the same person.
+                number = _shows_only(ref) if ref.get("saved_reference") and mode == "REF2VA" else None
+                if number is not None:
+                    same = [t for i, t in enumerate(own_tags) if i != at and t and _shows_only(references[i]) == number]
+                    bits.append(f'shows "Subject {number}" of the idea' + (
+                        f", the same one as {', '.join(same)}: ONE <Subject N> citing all of them" if same else ""))
             length = _format_duration(ref.get("duration_seconds"))
             if length:
                 bits.append(f"length: {length}")
@@ -275,16 +307,18 @@ def output_canvas_context(canvas):
             "formats are not the output canvas.")
 
 
+CARD_PRIORITY = ("Cast cards supply reference appearance only. Explicit appearance, outfit, setting or style changes in the Idea or Shot instructions take priority over conflicting card traits; preserve all other traits. Never combine a replaced garment or trait with its replacement.")
+
+
 def build_user_message(bundle, brief, mode, duration, detail, creativity, references, carries_image, attached_labels=None, output_canvas=None, cast=None, shots=None, cards=None):
     """`cast` is easy mode's (easy_cast): the brief's names become tags and the
     cast block replaces the labelled picture lines; video, audio and saved
     references keep theirs. `shots` is the Shots control: "Auto" or None sends
     nothing. `cards` are the Cast list's, {character number: text}, used as
     written (nodes/h3_cast.py)."""
-    from .h3_cast import carded_tags, character_cards, frame_cast, framed_cast_lines
+    from .h3_cast import carded_tags, character_cards, frame_cast, framed_cast_lines, reference_card_lines
     cards = cards or {}
     carded = carded_tags(cast, cards) if cast is not None else {}
-    card_priority = ("Cast cards supply reference appearance only. Explicit appearance, outfit, setting or style changes in the Idea or Shot instructions take priority over conflicting card traits; preserve all other traits. Never combine a replaced garment or trait with its replacement.")
     if cast is not None:
         brief = easy_brief(brief, cast)
     else:
@@ -365,8 +399,12 @@ def build_user_message(bundle, brief, mode, duration, detail, creativity, refere
         # A frame mode has no Subject definitions: the cards reach the writer here.
         if mode in ("I2VA", "FL2VA", "L2VA") and cards:
             lines += framed_cast_lines(frame_cast(references, mode), character_cards(cards))
+        # Pictures beside a video, sound or saved reference: the writer numbers
+        # the subjects itself, so a card is named by its pictures.
+        elif mode == "REF2VA" and cards:
+            lines += reference_card_lines(references, cards)
     if cards:
-        lines += ["", card_priority]
+        lines += ["", CARD_PRIORITY]
     return "\n".join(lines)
 
 

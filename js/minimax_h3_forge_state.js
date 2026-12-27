@@ -138,6 +138,30 @@ export function peopleBoxes(item) {
 }
 export const whoFromBoxes = boxes => [...boxes].sort((a, b) => (a.box[0] + a.box[2]) - (b.box[0] + b.box[2])).map(b => b.n);
 
+// A saved RefMod's role in Forge, set on its row in the REFMOD overlay (issue
+// #112): what the reference is for, whatever its stored media type. Without
+// one (Auto) a video is motion and a picture a subject, as before. Audio
+// members have no such role.
+export const REFMOD_ROLES = ["subject", "motion", "custom"];
+export function refModRole(row, kind) {
+  const chosen = kind === "video" || kind === "image" ? row?.forge_role : "";
+  // Only a video can lend motion; a picture member of the same file stays Auto.
+  if (!REFMOD_ROLES.includes(chosen) || (chosen === "motion" && kind !== "video")) return { role: kind === "video" ? "motion" : "subject", key: "" };
+  if (chosen !== "subject") return { role: chosen, key: `:${chosen}` };
+  const n = Number(row.forge_who);
+  const who = Number.isInteger(n) && n >= 1 && n <= 32 ? [n] : [];
+  return { role: "subject", key: `:subject${who.length ? `-${n}` : ""}`, ...(who.length ? { who } : {}) };
+}
+
+// What a RefMod member is, in words. A bundle's members keep their own notes,
+// empty ones too. In a file with one member the row's text, which starts as
+// the file's and can be edited in the overlay, describes that member.
+export function refModDescription(row, entry, member) {
+  const common = row?.description || entry?.description || "";
+  const members = entry?.members || [];
+  return String(members.length > 1 ? members[member]?.description ?? common : common || members[member]?.description || "");
+}
+
 export function forgeReferences(items, mode, legacyGroups = {}) {
   const order = { image: 0, video: 1, audio: 2 };
   const sorted = items.filter(item => item.enabled !== false && item.value != null && order[item.type] !== undefined)

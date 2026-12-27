@@ -39,6 +39,7 @@ except ImportError:  # pragma: no cover - direct test import
 from .h3_prompting import (
     BUNDLE_PATH,
     BASE_MODES,
+    CARD_PRIORITY,
     _bundle_cache,
     load_bundle,
     title_case,
@@ -108,7 +109,7 @@ from .h3_prompting import (
 )
 from .h3_people import FIND_PEOPLE_PROMPT, crop_image_b64, parse_people, picture_size
 from .h3_cast import (CAST_TEXT_MAX, MAX_CHARACTERS, cast_for, cast_look, cast_unit, carded_tags, character_cards,
-                      describe_message, given_cast, scene_unit, usable_reading)
+                      describe_message, given_cast, reference_card_lines, scene_unit, usable_reading)
 from .llm_backends import (IMAGE_MAX_EDGE, NUM_PREDICT, refresh_server_model_choices,
                            check_fits, context_for, server_context_error, sets_its_context)
 
@@ -306,6 +307,15 @@ def generate(body, input_directory=None, release_memory=None):
         _CANCELS.pop(request_id, None)
 
 
+def _request_cards(body):
+    """The Cast cards of a request, checked: {character number or scene key: text}."""
+    raw_cards = body.get("cast")
+    if raw_cards is not None and (not isinstance(raw_cards, dict) or len(raw_cards) > MAX_CHARACTERS * 2
+                                  or any(not isinstance(v, str) or len(v) > CAST_TEXT_MAX * 2 for v in raw_cards.values())):
+        raise ForgeError("bad_cast", f"Cast cards must be text of at most {CAST_TEXT_MAX} characters, one per character.")
+    return given_cast(raw_cards)
+
+
 def _generate(body, input_directory, release_memory, stop):
     bundle = load_bundle()
     mode = body.get("mode")
@@ -338,13 +348,10 @@ def _generate(body, input_directory, release_memory, stop):
         raise ForgeError("bad_mode", "This copy of data/h3_forge.json predates picture labels. Update the node pack.")
     cast = easy_cast(references) if easy else None
 
-    raw_cards = body.get("cast")
-    if raw_cards is not None and (not isinstance(raw_cards, dict) or len(raw_cards) > MAX_CHARACTERS * 2
-                                  or any(not isinstance(v, str) or len(v) > CAST_TEXT_MAX * 2 for v in raw_cards.values())):
-        raise ForgeError("bad_cast", f"Cast cards must be text of at most {CAST_TEXT_MAX} characters, one per character.")
-    # Cards are used in labelled REF2VA and in the frame modes.
-    # The place, the style and the poses only in labelled REF2VA, where they exist.
-    cards = given_cast(raw_cards) if easy else character_cards(given_cast(raw_cards)) if mode in ("I2VA", "FL2VA", "L2VA") else {}
+    # Cards are used in REF2VA and in the frame modes; the place, the style
+    # and the poses only in REF2VA, where they exist.
+    given = _request_cards(body)
+    cards = given if mode == "REF2VA" else character_cards(given) if mode in ("I2VA", "FL2VA", "L2VA") else {}
     carded = carded_tags(cast, cards) if cast else {}
     _cancel_warm(keep=_warm_key(kind, backend, name))
 
@@ -896,6 +903,12 @@ def generate_continuity_draft(metadata, idea, directory, model, settings,
                     user += f"\nAttached image {len(reference_images)}: {tag}."
         if len(reference_images) < len(pictures):
             user += "\nSome reference pictures are not visible. Do not invent their visual attributes; use explicit text only."
+    # The Cast cards of the references this continuation uses (issue #113).
+    card_lines = reference_card_lines(references, _request_cards(options)) if references else []
+    if card_lines:
+        user += "\n" + "\n".join(card_lines)
+        user += ("\nCards describe looks only, never what happens. The source tail decides how everyone looks at the seam, "
+                 "and the next action decides what follows. " + CARD_PRIORITY)
     if existing_definitions:
         user += "\n\nApproved existing definitions (preserve explicit IDs, verify current media citations):\n" + existing_definitions
     images.extend(reference_images)
