@@ -145,7 +145,6 @@ def _one_draft(function):
 from .llm_backends import (
     ForgeError,
     DEFAULT_OLLAMA,
-    _base_url,
     _is_this_machine,
     _http,
     CANCELLED,
@@ -1089,6 +1088,8 @@ def register_routes():
     server = getattr(PromptServer, "instance", None)
     if server is None:
         return
+    from ._routes import GuardedRoutes
+    routes = GuardedRoutes(server.routes)
 
     def _release():
         if server.prompt_queue.get_tasks_remaining() > 0:
@@ -1096,7 +1097,7 @@ def register_routes():
         from .nodes_llm import _release_all_model_memory
         _release_all_model_memory()
 
-    @server.routes.post("/dasiwa/h3/forge/models")
+    @routes.post("/dasiwa/h3/forge/models")
     async def forge_models(request):
         try:
             body = await request.json()
@@ -1119,12 +1120,12 @@ def register_routes():
             "durations": bundle["durations"],
         })
 
-    @server.routes.post("/dasiwa/h3/forge/cancel")
+    @routes.post("/dasiwa/h3/forge/cancel")
     async def forge_cancel(request):
         body = await request.json()
         return web.json_response({"cancelled": cancel(body.get("request_id"))})
 
-    @server.routes.post("/dasiwa/h3/forge/people")
+    @routes.post("/dasiwa/h3/forge/people")
     async def forge_people(request):
         if server.prompt_queue.get_tasks_remaining() > 0:
             return web.json_response({"error": "busy", "message": "A workflow is running. Find people after it finishes."}, status=409)
@@ -1138,7 +1139,7 @@ def register_routes():
             return web.json_response({"error": "internal", "message": str(exc)}, status=500)
         return web.json_response(result)
 
-    @server.routes.post("/dasiwa/h3/forge/cast")
+    @routes.post("/dasiwa/h3/forge/cast")
     async def forge_cast(request):
         if server.prompt_queue.get_tasks_remaining() > 0:
             return web.json_response({"error": "busy", "message": "A workflow is running. The cast is read after it finishes."}, status=409)
@@ -1152,12 +1153,12 @@ def register_routes():
             return web.json_response({"error": "internal", "message": str(exc)}, status=500)
         return web.json_response(result)
 
-    @server.routes.post("/dasiwa/h3/forge/release")
+    @routes.post("/dasiwa/h3/forge/release")
     async def forge_release(request):
         await asyncio.to_thread(release_warm)
         return web.json_response({"released": True})
 
-    @server.routes.post("/dasiwa/h3/forge")
+    @routes.post("/dasiwa/h3/forge")
     async def forge(request):
         # Freeing memory while a workflow is sampling would pull its models
         # out from under it, so a busy queue is a refusal, not a wait.
@@ -1174,7 +1175,7 @@ def register_routes():
         log_dasiwa("H3 Forge", f"{result['model']} wrote a {result['mode']} prompt in {result['stats']['seconds']}s, unloaded={result['unloaded']}, kept_loaded={result['kept_loaded']}")
         return web.json_response(result)
 
-    @server.routes.post("/dasiwa/llm/write")
+    @routes.post("/dasiwa/llm/write")
     async def llm_write(request):
         if server.prompt_queue.get_tasks_remaining() > 0:
             return web.json_response({"error": "busy", "message": "A workflow is running. Write the prompt before you queue, or wait for it to finish."}, status=409)

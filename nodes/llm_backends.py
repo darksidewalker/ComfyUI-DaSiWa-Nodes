@@ -153,17 +153,8 @@ def local_context_error(exc, num_ctx, pictures, gguf=True):
 DEFAULT_OLLAMA = "http://127.0.0.1:11434"
 
 
-def _base_url(value, default=""):
-    url = str(value or default).strip().rstrip("/")
-    if not url:
-        return ""
-    if not re.match(r"^https?://[^\s/]+", url):
-        raise ForgeError("bad_url", f"Server address must start with http:// or https://, got {url!r}.")
-    return url
-
-
 def _workflow_url(value, default=""):
-    """Validate new workflow endpoints without echoing credential-bearing input."""
+    """Validate a server address without echoing credential-bearing input."""
     value = str(value or default).strip().rstrip("/")
     if not value:
         return ""
@@ -176,7 +167,7 @@ def _workflow_url(value, default=""):
             raise ValueError
         parsed.port  # Validate port syntax/range, including IPv6 endpoints.
     except ValueError:
-        raise ForgeError("bad_url", "Workflow server address must be HTTP(S), without credentials, query or fragment.") from None
+        raise ForgeError("bad_url", "Server address must be HTTP(S), without credentials, query or fragment.") from None
     return value
 
 
@@ -992,8 +983,8 @@ def run_workflow_server(config, system, user, images, max_tokens,
 def backends(settings):
     """The sources this request may use, from the person's ComfyUI Settings."""
     settings = settings or {}
-    out = {"local": Local(), "ollama": Ollama(_base_url(settings.get("ollama_url"), DEFAULT_OLLAMA))}
-    openai_url = _base_url(settings.get("openai_url"))
+    out = {"local": Local(), "ollama": Ollama(_workflow_url(settings.get("ollama_url"), DEFAULT_OLLAMA))}
+    openai_url = _workflow_url(settings.get("openai_url"))
     if openai_url:
         out["openai"] = OpenAICompatible(openai_url, str(settings.get("openai_api_key") or "").strip())
     # Issue #107: by default only a server on this machine unloads, since only there the model

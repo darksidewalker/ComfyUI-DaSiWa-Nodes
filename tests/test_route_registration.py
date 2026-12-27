@@ -65,7 +65,8 @@ def test_route_get_registers_on_live_instance():
 
         assert len(registered) == 1
         method, path, fn = registered[0]
-        assert (method, path, fn) == ("get", "/dasiwa/test", handler)
+        # Registered behind the foreign-request guard; the module keeps the bare function.
+        assert (method, path, fn.__wrapped__) == ("get", "/dasiwa/test", handler)
     finally:
         sys.modules.pop("server", None)
 

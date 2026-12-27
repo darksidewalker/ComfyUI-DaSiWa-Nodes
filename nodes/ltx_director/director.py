@@ -69,6 +69,27 @@ except Exception:
 GuideData = io.Custom("GUIDE_DATA")
 MotionGuideData = io.Custom("MOTION_GUIDE_DATA")
 
+def input_file(name):
+    """Path of an existing file in the input folder (or its whatdreamscost subfolder), else None.
+
+    Absolute paths and ``..`` must not leave the input folder. Links the user put
+    into the input folder are followed, as in ComfyUI's own /view.
+    """
+    if not isinstance(name, str) or not name:
+        return None
+    root = os.path.abspath(folder_paths.get_input_directory())
+    name = name.replace("\\", "/")
+    for candidate in (name, os.path.join("whatdreamscost", os.path.basename(name))):
+        path = os.path.abspath(os.path.join(root, candidate))
+        try:
+            inside = os.path.commonpath((root, path)) == root
+        except ValueError:  # another Windows drive
+            inside = False
+        if inside and os.path.isfile(path):
+            return path
+    return None
+
+
 # --- File Check Endpoint for Deduplication ---
 @route_get("/dasiwa_ltx_director_check_file")
 async def ltx_director_check_file(request):
@@ -81,10 +102,7 @@ async def ltx_director_check_file(request):
     temp_dir = os.path.join(upload_dir, "whatdreamscost")
     
     # 1. Check if the exact filename exists in whatdreamscost or root input dir
-    possible_paths = [
-        os.path.join(temp_dir, filename),
-        os.path.join(upload_dir, filename)
-    ]
+    possible_paths = [p for p in (input_file(f"whatdreamscost/{filename}"), input_file(filename)) if p]
     
     found_path = None
     for p in possible_paths:
@@ -284,18 +302,8 @@ async def ltx_director_get_audio(request):
         return web.json_response({"error": "Missing filename"}, status=400)
 
     upload_dir = folder_paths.get_input_directory()
-    
-    clean_filename = filename.replace('\\', '/')
-    file_path = os.path.join(upload_dir, clean_filename)
-    if not os.path.exists(file_path):
-        basename = os.path.basename(clean_filename)
-        temp_path = os.path.join(upload_dir, "whatdreamscost", basename)
-        if os.path.exists(temp_path):
-            file_path = temp_path
-        else:
-            file_path = os.path.join(upload_dir, basename)
-        
-    if not os.path.exists(file_path) or not os.path.isfile(file_path):
+    file_path = input_file(filename) or input_file(os.path.basename(filename.replace('\\', '/')))
+    if not file_path:
         return web.json_response({"error": "File not found"}, status=404)
 
     _, ext = os.path.splitext(file_path)
@@ -327,7 +335,7 @@ async def ltx_director_get_audio(request):
     })
 
 
-@route_get("/dasiwa_ltx_director_open_folder")
+@route_post("/dasiwa_ltx_director_open_folder")
 async def ltx_director_open_folder(request):
     upload_dir = os.path.join(folder_paths.get_input_directory(), "whatdreamscost")
     os.makedirs(upload_dir, exist_ok=True)
@@ -357,8 +365,13 @@ async def ltx_director_upload_chunk(request):
     post = await request.post()
     file = post.get("file")
     filename = post.get("filename")
-    chunk_index = int(post.get("chunk_index"))
-    total_chunks = int(post.get("total_chunks"))
+    try:
+        chunk_index, total_chunks = int(post.get("chunk_index")), int(post.get("total_chunks"))
+        valid = 0 <= chunk_index < total_chunks and isinstance(filename, str) and hasattr(file, "file")
+    except (TypeError, ValueError):
+        valid = False
+    if not valid:
+        return web.json_response({"error": "Invalid upload chunk"}, status=400)
 
     upload_dir = os.path.join(folder_paths.get_input_directory(), "whatdreamscost")
     os.makedirs(upload_dir, exist_ok=True)
@@ -368,7 +381,7 @@ async def ltx_director_upload_chunk(request):
     file_path = os.path.join(upload_dir, filename)
 
     # Belt-and-suspenders: confirm the resolved path is still inside the upload directory
-    if not os.path.realpath(file_path).startswith(os.path.realpath(upload_dir)):
+    if filename in ("", ".", "..") or os.path.dirname(os.path.realpath(file_path)) != os.path.realpath(upload_dir):
         return web.json_response({"error": "Invalid filename"}, status=400)
 
     # Append chunk to file (write fresh on first chunk, append on subsequent)
@@ -398,8 +411,8 @@ def _load_image_tensor(seg: dict) -> torch.Tensor:
     """Decode an image from the ComfyUI input folder (if imageFile provided) or fallback to base64
     to a ComfyUI-style image tensor of shape [1, H, W, 3], float32 in [0, 1]."""
     if seg.get("imageFile"):
-        file_path = os.path.join(folder_paths.get_input_directory(), seg["imageFile"])
-        if os.path.exists(file_path):
+        file_path = input_file(seg["imageFile"])
+        if file_path:
             img = Image.open(file_path).convert("RGB")
             arr = np.array(img, dtype=np.float32) / 255.0
             return torch.from_numpy(arr).unsqueeze(0)
@@ -422,9 +435,9 @@ def _load_image_tensor(seg: dict) -> torch.Tensor:
 def _load_video_tensor(seg: dict, frame_rate: float) -> torch.Tensor:
     """Extracts a sequence of frames from a video file based on the segment's trim parameters,
     and returns them as an [N, H, W, 3] float32 tensor."""
-    file_path = os.path.join(folder_paths.get_input_directory(), seg.get("imageFile", ""))
+    file_path = input_file(seg.get("imageFile", ""))
     
-    if not os.path.exists(file_path):
+    if not file_path:
         return torch.zeros((1, 512, 512, 3), dtype=torch.float32)
 
     trim_start_frames = float(seg.get("trimStart", 0))
@@ -625,15 +638,8 @@ def _build_combined_audio(timeline_data_str: str, start_frame: int, duration_fra
         buffer = None
         file_key = "videoFile" if override_audio else "audioFile"
         if seg.get(file_key):
-            file_path = os.path.join(folder_paths.get_input_directory(), seg[file_key])
-            if not os.path.exists(file_path):
-                # Try fallback under whatdreamscost subfolder
-                basename = os.path.basename(seg[file_key])
-                fallback_path = os.path.join(folder_paths.get_input_directory(), "whatdreamscost", basename)
-                if os.path.exists(fallback_path):
-                    file_path = fallback_path
-
-            if os.path.exists(file_path):
+            file_path = input_file(seg[file_key])
+            if file_path:
                 with open(file_path, "rb") as f:
                     buffer = _io.BytesIO(f.read())
         
@@ -1109,13 +1115,8 @@ class DaSiWaLTXDirector(io.ComfyNode):
                 retake_vid = tdata_motion.get("retakeVideo") or {}
                 retake_file = retake_vid.get("imageFile", "") if isinstance(retake_vid, dict) else ""
                 if is_retake and retake_file:
-                    r_path = os.path.join(folder_paths.get_input_directory(), retake_file)
-                    if not os.path.exists(r_path):
-                        basename = os.path.basename(retake_file)
-                        fallback_path = os.path.join(folder_paths.get_input_directory(), "whatdreamscost", basename)
-                        if os.path.exists(fallback_path):
-                            r_path = fallback_path
-                    if os.path.exists(r_path):
+                    r_path = input_file(retake_file)
+                    if r_path:
                         try:
                             with av.open(r_path) as container:
                                 stream = container.streams.video[0]
@@ -1130,13 +1131,8 @@ class DaSiWaLTXDirector(io.ComfyNode):
                     for mseg in tdata_motion.get("motionSegments", []):
                         v_file = mseg.get("videoFile")
                         if v_file:
-                            v_path = os.path.join(folder_paths.get_input_directory(), v_file)
-                            if not os.path.exists(v_path):
-                                basename = os.path.basename(v_file)
-                                fallback_path = os.path.join(folder_paths.get_input_directory(), "whatdreamscost", basename)
-                                if os.path.exists(fallback_path):
-                                    v_path = fallback_path
-                            if os.path.exists(v_path):
+                            v_path = input_file(v_file)
+                            if v_path:
                                 try:
                                     with av.open(v_path) as container:
                                         stream = container.streams.video[0]

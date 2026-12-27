@@ -11,7 +11,8 @@ def register_routes(server=None):
         server = getattr(PromptServer, "instance", None)
     if server is None:  # imported without a running ComfyUI server
         return
-    routes = server.routes
+    from .._routes import GuardedRoutes
+    routes = GuardedRoutes(server.routes)
 
     @routes.get("/df_h3_continuity/assembly/media-info")
     async def assembly_media_info(request):

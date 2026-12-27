@@ -10835,7 +10835,7 @@ class TimelineEditor {
     btnOpenFolder.style.margin = "0";
     btnOpenFolder.addEventListener("click", async () => {
       try {
-        const response = await api.fetchApi("/dasiwa_ltx_director_open_folder");
+        const response = await api.fetchApi("/dasiwa_ltx_director_open_folder", { method: "POST" });
         const data = await response.json();
         if (!data.success) {
           console.error("Failed to open workspace folder:", data.error || "Unknown error");

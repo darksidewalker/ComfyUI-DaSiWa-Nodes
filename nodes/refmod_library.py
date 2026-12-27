@@ -68,15 +68,17 @@ def register_routes(server):
         return
     import asyncio
     from aiohttp import web
+    from ._routes import GuardedRoutes
+    routes = GuardedRoutes(server.routes)
 
-    @server.routes.get("/dasiwa/refmods/detail")
+    @routes.get("/dasiwa/refmods/detail")
     async def refmod_detail_route(request):
         try:
             return web.json_response(await asyncio.to_thread(refmod_details, request.query.get("name", "")))
         except (OSError, ValueError) as exc:
             return web.json_response({"error": str(exc)}, status=400)
 
-    @server.routes.get("/dasiwa/refmods")
+    @routes.get("/dasiwa/refmods")
     async def refmods_route(_request):
         try:
             return web.json_response(library_entries())
