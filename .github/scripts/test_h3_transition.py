@@ -90,7 +90,9 @@ def test_edges_resize_before_stack_with_native_cover_framing(monkeypatch, source
     assert edges['canvas'] == source and edges['colors'] == plan[0]['colors']
     for side, values in [('tail', range(2, 7)), ('head', range(5))]:
         assert edges[side].shape == (5, 32, 64, 3)
-        assert torch.equal(edges[side][0], expected)
+        # Same framing as Core. Since Comfy-Org/ComfyUI#18696 Core resizes with torch instead of Pillow, so
+        # single edge pixels differ; on average it stays below one 8-bit level (measured 0.2-0.75).
+        assert (edges[side][0] - expected).abs().mean() < 1 / 255
         audio = edges[side + '_audio']
         assert audio['sample_rate'] == 48000
         assert audio['waveform'][0, 0, ::2000].tolist() == list(values)

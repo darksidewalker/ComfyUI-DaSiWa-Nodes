@@ -61,7 +61,7 @@ def transition_prompt(data):
 
 
 def _guide_frame(frame, width, height):
-    """Match Core's center-crop + PIL Lanczos without source-resolution FP32 clips."""
+    """Core's center-crop framing, resized with Pillow Lanczos: no source-resolution FP32 clips."""
     from PIL import Image
     image = frame.to_image()
     old_width, old_height = image.size
