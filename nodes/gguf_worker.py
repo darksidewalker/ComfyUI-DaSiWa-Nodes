@@ -50,6 +50,39 @@ def open_llama(path, mmproj="", n_ctx=4096, n_gpu_layers=-1, n_threads=0, chat_f
     return Llama(**kwargs)
 
 
+def _nvidia_bin_dirs(roots):
+    """NVIDIA CUDA runtime DLL directories under the given site-packages roots.
+
+    The cu12/cu13 wheels place them at nvidia/<cu>/bin and nvidia/<cu>/bin/<arch>;
+    glob both so the layout a wheel actually used is found without hardcoding it.
+    """
+    import glob
+    dirs = []
+    for root in roots:
+        for pat in (os.path.join(root, "nvidia", "*", "bin"),
+                    os.path.join(root, "nvidia", "*", "bin", "*")):
+            dirs.extend(d for d in glob.glob(pat) if os.path.isdir(d))
+    return dirs
+
+
+def _cuda_dll_dirs():
+    """This environment's NVIDIA CUDA DLL dirs, for the Windows GPU offload.
+
+    Windows only and only when the dirs exist: Linux/AMD/CPU keep their own DLL
+    resolution (rpath / LD_LIBRARY_PATH), and a missing dir is simply skipped.
+    """
+    if sys.platform != "win32" or not hasattr(os, "add_dll_directory"):
+        return []
+    roots = []
+    try:
+        import site
+        roots.extend(site.getsitepackages())
+    except Exception:
+        pass
+    roots.append(os.path.join(sys.prefix, "Lib", "site-packages"))
+    return _nvidia_bin_dirs(roots)
+
+
 def _leave_with_parent():
     """The parent keeps stdin open; its end (also a crash) must not leave a loaded model behind."""
     import threading
@@ -82,6 +115,11 @@ def main():
                 import torch  # noqa: F401 - the CUDA wheel finds its runtime DLLs only after torch loaded them
             except ImportError:
                 pass
+            for d in _cuda_dll_dirs():
+                try:
+                    os.add_dll_directory(d)
+                except OSError:
+                    pass
         say(stage="load")
         model = open_llama(request["path"], request.get("mmproj") or "", request["n_ctx"], request["n_gpu_layers"],
                            request["n_threads"], request["chat_format"])
