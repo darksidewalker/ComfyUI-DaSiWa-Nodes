@@ -339,7 +339,7 @@ function install(node) {
       isRemoved: () => nodeRemoved,
       onStatus: setStatus,
       onSaved: async result => {
-        const response = await api.fetchApi("/dasiwa/refmods");
+        const response = await api.fetchApi("/api/dasiwa/refmods");
         if (!response.ok) throw new Error(`Saved ${result.name}, but library refresh failed.`);
         const entries = await response.json();
         if (!entries.some(entry => entry.name === result.name)) {
@@ -413,7 +413,7 @@ function install(node) {
         const grid = document.createElement("div"); grid.className = "ds-h3-refmod-grid";
         const field = (headline, description, control) => { const label = document.createElement("label"); label.className = "ds-h3-refmod-field"; const name = document.createElement("strong"); name.textContent = headline; const hint = document.createElement("span"); hint.textContent = description; label.append(name, control, hint); return label; };
         const select = document.createElement("select"); select.append(new Option("Select a saved RefMod…", "")); for (const entry of refModLibrary.entries) select.append(new Option(entry.name, entry.name)); select.value = row.name || "";
-        select.onchange = () => { row.name = select.value; const entry = refModLibrary.entries.find(item => item.name === row.name); if (entry) { row.description = entry.description || ""; row.media_type = entry.kind; } else delete row.media_type; delete row.forge_role; delete row.forge_who; row.enabled = Boolean(row.name); emit(); redraw(); render(); };
+        select.onchange = () => { row.name = select.value; const entry = refModLibrary.entries.find(item => item.name === row.name); if (entry) { row.description = entry.description || ""; row.media_type = entry.kind; } else delete row.media_type; delete row.forge_role; delete row.forge_who; if (entry?.concept === "motion" && (entry.kinds?.length ? entry.kinds : [entry.kind]).includes("video")) row.forge_role = "motion"; row.enabled = Boolean(row.name); emit(); redraw(); render(); };
         const strength = document.createElement("input"); strength.type = "number"; strength.min = "0"; strength.max = "1"; strength.step = "0.05"; strength.value = row.strength ?? 1; strength.onchange = () => { const parsed = Number(strength.value); row.strength = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1; strength.value = row.strength; emit(); updateRefModActiveBadge(); render(); };
         const enabledWrap = document.createElement("span"); enabledWrap.className = "ds-h3-refmod-toggle"; const enabled = document.createElement("input"); enabled.type = "checkbox"; enabled.checked = row.enabled !== false; enabled.onchange = () => { row.enabled = enabled.checked; emit(); redraw(); render(); }; const enabledText = document.createElement("span"); enabledText.textContent = enabled.checked ? "Enabled" : "Disabled"; enabledWrap.append(enabled, enabledText);
         const description = document.createElement("textarea"); description.value = row.description || ""; description.placeholder = "Describe the person, character, motion, voice, or concept represented by this reference."; description.rows = 3; description.oninput = () => { row.description = description.value; emit(); };
@@ -453,7 +453,7 @@ function install(node) {
     const refreshLibrary = () => {
       if (refModLibrary.loading) return;
       refModLibrary.loading = true; refModLibrary.error = ""; redraw();
-      void api.fetchApi("/dasiwa/refmods").then(response => { if (!response.ok) throw new Error("Could not read models/refmods."); return response.json(); }).then(entries => { refModLibrary.entries = entries; refModLibrary.loaded = true; }).catch(error => { refModLibrary.error = error.message; }).finally(() => { refModLibrary.loading = false; if (overlay.isConnected) redraw(); render(); });
+      void api.fetchApi("/api/dasiwa/refmods").then(response => { if (!response.ok) throw new Error("Could not read models/refmods."); return response.json(); }).then(entries => { refModLibrary.entries = entries; refModLibrary.loaded = true; }).catch(error => { refModLibrary.error = error.message; }).finally(() => { refModLibrary.loading = false; if (overlay.isConnected) redraw(); render(); });
     };
     activeRefModLibraryRefresh = refreshLibrary;
     redraw(); close.focus();
@@ -961,7 +961,7 @@ function install(node) {
     const rows = (state.refmods || []).filter(r => r.name && r.enabled !== false && Number(r.strength ?? 1) > 0);
     if (rows.length && !refModLibrary.loaded) {
       try {
-        const response = await api.fetchApi("/dasiwa/refmods");
+        const response = await api.fetchApi("/api/dasiwa/refmods");
         if (!response.ok) throw new Error("Could not read models/refmods.");
         refModLibrary.entries = await response.json();
         refModLibrary.loaded = true;
@@ -1876,7 +1876,7 @@ function install(node) {
     if (isReferenceMode() && (state.refmods || []).some(row => row.name && row.enabled !== false) &&
         !refModLibrary.loaded && !refModLibrary.loading && !refModLibrary.error) {
       refModLibrary.loading = true;
-      void api.fetchApi("/dasiwa/refmods").then(response => {
+      void api.fetchApi("/api/dasiwa/refmods").then(response => {
         if (!response.ok) throw new Error("Could not read models/refmods.");
         return response.json();
       }).then(entries => { refModLibrary.entries = entries; refModLibrary.loaded = true; })
@@ -2188,7 +2188,7 @@ function install(node) {
     references: forgeRefs,
     prepareReferences: async () => {
       if ((state.refmods || []).some(r => r.name && r.enabled !== false && Number(r.strength ?? 1) > 0) && !refModLibrary.loaded) {
-        const response = await api.fetchApi("/dasiwa/refmods");
+        const response = await api.fetchApi("/api/dasiwa/refmods");
         if (!response.ok) throw new Error("Could not read saved reference metadata.");
         refModLibrary.entries = await response.json(); refModLibrary.loaded = true;
       }

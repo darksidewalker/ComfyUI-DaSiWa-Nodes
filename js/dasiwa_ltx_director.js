@@ -4063,7 +4063,7 @@ class TimelineEditor {
         formData.append("filename", safeName);
         formData.append("chunk_index", i);
         formData.append("total_chunks", totalChunks);
-        const resp = await api.fetchApi("/dasiwa_ltx_director_upload_chunk", { method: "POST", body: formData });
+        const resp = await api.fetchApi("/api/dasiwa_ltx_director_upload_chunk", { method: "POST", body: formData });
         if (resp.status !== 200) throw new Error("LTX Director video chunk upload failed");
       }
       return safeName; // filename (no subfolder) in the input dir
@@ -10835,7 +10835,7 @@ class TimelineEditor {
     btnOpenFolder.style.margin = "0";
     btnOpenFolder.addEventListener("click", async () => {
       try {
-        const response = await api.fetchApi("/dasiwa_ltx_director_open_folder", { method: "POST" });
+        const response = await api.fetchApi("/api/dasiwa_ltx_director_open_folder", { method: "POST" });
         const data = await response.json();
         if (!data.success) {
           console.error("Failed to open workspace folder:", data.error || "Unknown error");

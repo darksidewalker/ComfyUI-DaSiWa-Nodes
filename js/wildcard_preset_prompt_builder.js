@@ -1,7 +1,7 @@
 import { app } from "../../scripts/app.js";
 
 const NODE_TYPE = "DaSiWa_WildcardPresetPromptBuilder";
-const LIBRARY_URL = "/dasiwa/wildcard-preset-prompt-builder/library";
+const LIBRARY_URL = "/api/dasiwa/wildcard-preset-prompt-builder/library";
 const PICKER_HEIGHT = 490;
 const TOKEN_RE = /[\p{L}\p{N}_]+(?:['’\-][\p{L}\p{N}_]+)?|[^\s\p{L}\p{N}_]/gu;
 const encoder = new TextEncoder();

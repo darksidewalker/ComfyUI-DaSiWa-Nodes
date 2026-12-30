@@ -3,7 +3,7 @@ import { api } from "../../scripts/api.js";
 
 let label = "DaSiWa Custom Nodes";
 try {
-    const response = await api.fetchApi("/dasiwa/version", {
+    const response = await api.fetchApi("/api/dasiwa/version", {
         cache: "no-store",
         signal: AbortSignal.timeout(5000),
     });

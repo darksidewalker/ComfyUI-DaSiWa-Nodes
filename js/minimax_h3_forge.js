@@ -245,14 +245,14 @@ async function open(node) {
   overlay.append(box);
   // A run in flight, so Cancel and closing the pop-out can stop it.
   let running = null, closed = false, loadingModels = true, statusTimer = null, draftWaiting = false;
-  const cancelRun = () => { clearInterval(statusTimer); statusTimer = null; if (running) { const id = running; running = null; api.fetchApi("/dasiwa/h3/forge/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request_id: id }) }).catch(() => {}); } };
+  const cancelRun = () => { clearInterval(statusTimer); statusTimer = null; if (running) { const id = running; running = null; api.fetchApi("/api/dasiwa/h3/forge/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request_id: id }) }).catch(() => {}); } };
   // Set once a Find people or Cast read has run: closing then unloads the model they kept warm.
   let warmed = false, castRequest = null, peopleRequest = null;
   const close = () => {
     if (closed) return; closed = true; cancelRun();
-    if (castRequest) api.fetchApi("/dasiwa/h3/forge/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request_id: castRequest }) }).catch(() => {});
-    if (peopleRequest) api.fetchApi("/dasiwa/h3/forge/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request_id: peopleRequest }) }).catch(() => {});
-    if (warmed) api.fetchApi("/dasiwa/h3/forge/release", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+    if (castRequest) api.fetchApi("/api/dasiwa/h3/forge/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request_id: castRequest }) }).catch(() => {});
+    if (peopleRequest) api.fetchApi("/api/dasiwa/h3/forge/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request_id: peopleRequest }) }).catch(() => {});
+    if (warmed) api.fetchApi("/api/dasiwa/h3/forge/release", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
     overlay.remove(); document.removeEventListener("keydown", onKey); openDialogs.delete(node);
   };
   openDialogs.set(node, close);
@@ -416,7 +416,7 @@ async function open(node) {
       try {
         if (closed) return;
         warmed = true;
-        const res = await api.fetchApi("/dasiwa/h3/forge/people", { timeoutMs: null, method: "POST", headers: { "Content-Type": "application/json" },
+        const res = await api.fetchApi("/api/dasiwa/h3/forge/people", { timeoutMs: null, method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ request_id: requestId, model, settings: forgeSettings(), path: ref.path, keep_warm: castOn }) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || res.statusText);
@@ -610,7 +610,7 @@ async function open(node) {
     warmed = true;
     const which = isScene(key) ? { subject: requestKey(key) } : { character: key };
     try {
-      const res = await api.fetchApi("/dasiwa/h3/forge/cast", { timeoutMs: null, method: "POST", headers: { "Content-Type": "application/json" },
+      const res = await api.fetchApi("/api/dasiwa/h3/forge/cast", { timeoutMs: null, method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ request_id: requestId, model: modelSel.value, settings: forgeSettings(), mode, brief: brief.value, shots: shots.value,
           shot_briefs: shotRows(), references: refs.map(({ item, ...r }) => r), ...which, redo: !!redo, keep_warm: true }) });
       const data = await res.json();
@@ -1110,7 +1110,7 @@ async function open(node) {
   let levels = {};
   setStatus("Loading Forge models…");
   try {
-    const res = await api.fetchApi("/dasiwa/h3/forge/models", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: forgeSettings() }) });
+    const res = await api.fetchApi("/api/dasiwa/h3/forge/models", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: forgeSettings() }) });
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || res.statusText);
     if (closed) return;
@@ -1201,7 +1201,7 @@ async function open(node) {
     const started = Date.now();
     statusTimer = setInterval(() => setStatus(`Writing with ${modelSel.selectedOptions[0]?.textContent || modelSel.value}… ${Math.round((Date.now() - started) / 1000)}s (Cancel stops it; the model unloads either way)`), 500);
     try {
-      const res = await api.fetchApi("/dasiwa/h3/forge", {
+      const res = await api.fetchApi("/api/dasiwa/h3/forge", {
         timeoutMs: null,
         method: "POST",
         headers: { "Content-Type": "application/json" },

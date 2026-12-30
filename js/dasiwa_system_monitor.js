@@ -9,7 +9,7 @@ const MONITOR_ENABLED_SETTING = "DaSiWa.SystemMonitor.Enabled";
 const BACKGROUND_OPACITY_SETTING = "DaSiWa.SystemMonitor.BackgroundOpacity";
 const CONTENT_OPACITY_SETTING = "DaSiWa.SystemMonitor.ContentOpacity";
 const OPACITY_ATTRS = { min: 0, max: 100, step: 1 };
-const MONITOR_ENABLED_ENDPOINT = "/dasiwa/system-monitor/enabled";
+const MONITOR_ENABLED_ENDPOINT = "/api/dasiwa/system-monitor/enabled";
 const HISTORY_LENGTH = 60;
 const DEFAULT_SETTINGS = {
     mode: "lite", placement: "top", dockSide: "top", orientation: "horizontal",
@@ -699,7 +699,7 @@ async function mountMonitor() {
     });
     monitorResizeObserver.observe(document.documentElement);
     try {
-        latestSnapshot = await api.fetchApi("/dasiwa/system-monitor").then((response) => response.json());
+        latestSnapshot = await api.fetchApi("/api/dasiwa/system-monitor").then((response) => response.json());
         history = [historyPoint(latestSnapshot)];
         render();
     } catch (error) {
