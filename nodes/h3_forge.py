@@ -112,6 +112,7 @@ from .h3_cast import (CAST_TEXT_MAX, MAX_CHARACTERS, cast_for, cast_look, cast_u
                       describe_message, given_cast, reference_card_lines, scene_unit, usable_reading)
 from .llm_backends import (IMAGE_MAX_EDGE, NUM_PREDICT, refresh_server_model_choices,
                            check_fits, context_for, server_context_error, sets_its_context)
+from .helper_minimax_h3_prompt_builder import retention_contract, VISUAL_MARKERS, AUDIO_MARKERS
 
 
 _REQUEST_LOCK = threading.RLock()
@@ -798,6 +799,23 @@ def _continuity_repeat_warning(prompt, previous, current_prompt):
     return []
 
 
+def _subjects_citing(subject_definitions, tag):
+    """The <Subject N> blocks of subject_definitions that cite this media tag.
+
+    A retention line may name the subject rather than the picture it came from
+    (<Subject 1> … fully_preserved), so a missing-retention check must accept
+    either name for the same reference.
+    """
+    text = str(subject_definitions or "")
+    out = set()
+    for m in re.finditer(r"<Subject\s+\d+>", text):
+        nxt = text.find("<Subject", m.end())
+        block = text[m.start(): nxt if nxt != -1 else len(text)]
+        if tag.lower() in block.lower():
+            out.add(m.group(0))
+    return out
+
+
 @_one_draft
 def generate_continuity_draft(metadata, idea, directory, model, settings,
                               release_memory=None, cancel=None, extension_frames=119,
@@ -839,6 +857,7 @@ def generate_continuity_draft(metadata, idea, directory, model, settings,
             "Write all six sections for "
             "one uninterrupted next shot, no markdown or analysis. Use exactly these output markers:\n" +
             "\n".join(f"===SEGMENT: {label} ===" for label, _ in _REF_FIELDS))
+    system += "\n\n" + retention_contract()
     if references:
         system += ("\nEnabled current conditioning references are required inputs, not optional inspiration. "
                    "Use their assigned subjects, appearance, style, frame anchors, motion and audio intent "
@@ -1005,6 +1024,14 @@ def generate_continuity_draft(metadata, idea, directory, model, settings,
         for ref, tag in current_pictures:
             if ref.get("role") in ("subject", "style") and tag not in fields["ref"]["subject_definitions"]:
                 warnings.append(f"Enabled {tag} has no source citation in subject_definitions; its grounding may be missing. Review before applying.")
+        retention = fields["ref"]["retention_analysis"]
+        if (references or existing_definitions) and not any(m in retention for m in VISUAL_MARKERS + AUDIO_MARKERS):
+            warnings.append("retention_analysis carries no retention marker; H3 may not keep the references' look across the seam. Review before applying.")
+        for ref, tag in current_pictures:
+            if ref.get("role") in ("subject", "style"):
+                subjects = _subjects_citing(fields["ref"]["subject_definitions"], tag)
+                if tag not in retention and not any(s in retention for s in subjects):
+                    warnings.append(f"Enabled {tag} has no retention line in retention_analysis; its look may not be kept. Review before applying.")
     if not prompt or len(prompt) > bundle["max_output_chars"]:
         raise ForgeError("bad_prompt", "Forge returned an empty or oversized continuation prompt.")
     if next_idea:

@@ -76,6 +76,29 @@ VISUAL_MARKERS = [
 ]
 AUDIO_MARKERS = ["fully_copy", "partially_copy", "reference", "weak_reference"]
 
+
+def retention_contract() -> str:
+    """The retention markers and line shape every REF2VA prompt must use.
+
+    Built from the single marker lists above so the writer, the prefill and the
+    continuity draft all teach the model the same vocabulary. Interface strings
+    only - the MiniMax guide prose stays out (tools/h3_vendor_fingerprints.py).
+    """
+    visual = ", ".join(f"`{m}`" for m in VISUAL_MARKERS)
+    audio = ", ".join(f"`{m}`" for m in AUDIO_MARKERS)
+    return (
+        "Retention analysis: one line per label, inside the role subject_definitions gave it. "
+        "Each line names the label, where it appears, exactly one marker written exactly, and what "
+        "is kept. Shape: `<Picture 1> (visual guidance): fully_preserved - the look is retained in "
+        "every shot.` Visual labels take one of " + visual + "; audio labels take one of " + audio +
+        ". `fully_preserved` keeps the defined role whole; `partially_preserved` keeps it with some "
+        "features changed or only partly kept; `attribute_transfer` carries the features onto a "
+        "different recognisable subject; `weak_reference` is only a loose likeness. Name the current "
+        "media whose properties are retained. Every carried subject or reference gets its own line; "
+        "never leave retention_analysis empty when references or definitions are present."
+    )
+
+
 # Prompt-assembly styles. "structured" is the default and matches the official
 # sectioned format; "simple" flattens the same fields into one plain block.
 PROMPT_MODES = ("simple", "structured")

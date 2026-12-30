@@ -50,7 +50,8 @@ def test_empty_idea_retains_current_draft_and_no_repeat_warning(draft_context, m
     monkeypatch.setattr(forge, "backends", lambda _: {"openai": model})
     result = forge.generate_continuity_draft({"prompt": "Keep dancing."}, "  ", str(tail), "openai:test", {}, current_prompt="Keep dancing.")
     user = model.calls[0][2]
-    assert model.calls[0][1] == forge.CONTINUATION_SYSTEM
+    assert model.calls[0][1].startswith(forge.CONTINUATION_SYSTEM)
+    assert forge.retention_contract() in model.calls[0][1]
     assert "Current next-action draft (context):\nKeep dancing." in user
     assert "Follow the current next-action draft, preserving its requested changes." in user
     assert not any("nearly identical" in w for w in result["warnings"])
@@ -169,3 +170,41 @@ def test_structured_reference_omission_is_visible_not_silently_accepted(draft_co
         structured=True)
     assert any("Enabled <Picture 1> has no source citation" in warning for warning in result["warnings"])
     assert result["saw_images"] == 3
+
+
+def test_continuity_system_prompt_teaches_the_retention_markers(draft_context, monkeypatch):
+    inputs, tail, refs = draft_context
+    model = Model(structured_raw(), True)
+    monkeypatch.setattr(forge, "backends", lambda _: {"openai": model})
+    forge.generate_continuity_draft({"prompt": "Prev"}, "Sit down", str(tail), "openai:test", {},
+        references=refs, input_directory=str(inputs), structured=True, options={"mode": "REF2VA"})
+    system = model.calls[0][1]
+    assert forge.retention_contract() in system
+    for marker in forge.VISUAL_MARKERS + forge.AUDIO_MARKERS:
+        assert marker in system
+
+
+def test_structured_continuation_warns_when_retention_is_untagged(draft_context, monkeypatch):
+    inputs, tail, _ = draft_context
+    # structured_raw's retention body is "Preserve stance" - no marker, no media tag.
+    model = Model(structured_raw("<Subject 1> actor from <Picture 1>."), True)
+    monkeypatch.setattr(forge, "backends", lambda _: {"openai": model})
+    result = forge.generate_continuity_draft({}, "Rotate", str(tail), "openai:test", {},
+        references=[{"kind": "image", "role": "subject", "path": "ref.png"}],
+        input_directory=str(inputs), structured=True)
+    assert any("no retention marker" in w for w in result["warnings"])
+    assert any("Enabled <Picture 1> has no retention line" in w for w in result["warnings"])
+
+
+def test_structured_continuation_keeps_quiet_when_retention_is_tagged(draft_context, monkeypatch):
+    inputs, tail, _ = draft_context
+    tagged = structured_raw("<Subject 1> actor from <Picture 1>.").replace(
+        "===SEGMENT: Retention analysis ===\nPreserve stance",
+        "===SEGMENT: Retention analysis ===\n<Picture 1> (visual guidance): fully_preserved - the look is retained in every shot.")
+    model = Model(tagged, True)
+    monkeypatch.setattr(forge, "backends", lambda _: {"openai": model})
+    result = forge.generate_continuity_draft({}, "Rotate", str(tail), "openai:test", {},
+        references=[{"kind": "image", "role": "subject", "path": "ref.png"}],
+        input_directory=str(inputs), structured=True)
+    assert not any("no retention marker" in w for w in result["warnings"])
+    assert not any("no retention line" in w for w in result["warnings"])
