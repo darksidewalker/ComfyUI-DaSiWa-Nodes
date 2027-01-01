@@ -73,7 +73,13 @@ class MiniMaxH3DirectorGuide:
                 "vae": ("VAE",),
                 "guide": ("MINIMAX_H3_DIRECTOR_GUIDE",),
             },
-            "optional": {"audio_vae": ("VAE",)},
+            "optional": {
+                "audio_vae": ("VAE",),
+                "anti_drift": ("BOOLEAN", {"default": False, "tooltip":
+                    "Keeps long continuity chains from falling apart: every continued clip holds the first picture of "
+                    "the chain. For one scene that goes on; a change of pose can jump at a join. Needs MiniMaxH3 Anchor "
+                    "Protection (drop_last 0) and MiniMaxH3 Keystone Attention."}),
+            },
             "hidden": {"prompt": "PROMPT", "unique_id": "UNIQUE_ID"},
         }
 
@@ -92,13 +98,16 @@ class MiniMaxH3DirectorGuide:
         items = guide.get("minimax_ref_items", []) if isinstance(guide, dict) else []
         return tuple((item["name"], refmod_fingerprint(item["name"])) for item in items if item.get("name"))
 
-    def apply(self, clip, vae, guide, audio_vae=None, prompt=None, unique_id=None):
+    def apply(self, clip, vae, guide, audio_vae=None, prompt=None, unique_id=None, anti_drift=False):
         raw = guide.get("continuity") if isinstance(guide, dict) else None
         if raw is None:
             return (*self._apply_native(clip, vae, guide, audio_vae), {"disabled": True})
         from .h3_continuity.core import ClipStore, parse_settings, prepare_continuation, add_tail, continuation_timing
         from .h3_continuity.vendor.continuation_nodes import _require_native_arbitrary_guides
         settings = parse_settings(raw)
+        if anti_drift:
+            from .h3_continuity.core import anti_drift_settings
+            settings = anti_drift_settings(settings)
         continuing = settings["operation"] == "continue"
         if not continuing and (not settings["capture"] or guide["mode"] == "Image Inpaint"):
             return (*self._apply_native(clip, vae, guide, audio_vae), {"disabled": True})

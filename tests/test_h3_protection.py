@@ -251,3 +251,12 @@ def test_parse_blocks_lighting_preset():
     assert parse_blocks("31-33, 36-44, 47") == [31, 32, 33, *range(36, 45), 47]
     assert parse_blocks(" 31 - 33 ,47") == [31, 32, 33, 47]
     assert video_latent_t(39) == 12  # fixture geometry pin
+
+
+def test_anti_drift_switch_sets_the_measured_values_for_continuations_only():
+    from _hp_nodes.h3_continuity.core import anti_drift_settings
+    new = {"operation": "new", "overlap_frames": 22}
+    assert anti_drift_settings(new) is new
+    on = anti_drift_settings({"operation": "continue", "overlap_frames": 22, "tail_guide": True, "degradation_protection": False})
+    assert (on["degradation_protection"], on["tail_guide"], on["overlap_frames"]) == (True, False, 39)
+    assert anti_drift_settings({"operation": "continue", "overlap_frames": 56})["overlap_frames"] == 56

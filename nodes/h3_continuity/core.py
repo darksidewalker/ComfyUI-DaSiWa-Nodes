@@ -66,6 +66,14 @@ def continuation_timing(duration_seconds, overlap_frames=22, source_frames=None)
             "window_frames": overlap + extension}
 
 
+def anti_drift_settings(settings):
+    """Anti-Drift: the values of the measured long chains. Only a continuation has something to protect."""
+    if settings["operation"] != "continue":
+        return settings
+    return {**settings, "degradation_protection": True, "tail_guide": False,
+            "overlap_frames": max(39, settings["overlap_frames"])}
+
+
 def parse_settings(raw, duration_seconds=None):
     value = json.loads(raw) if isinstance(raw, str) else copy.deepcopy(raw)
     if not isinstance(value, dict):
