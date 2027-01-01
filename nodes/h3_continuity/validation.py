@@ -39,6 +39,7 @@ def validate_capture_graph(prompt, guide_id, output_mode="full"):
         latent_input = {
             "SetLatentNoiseMask": "samples",
             "LTXVSeparateAVLatent": "av_latent",
+            "DaSiWaH3AnchorProtection": "latent",
             "LTXVConcatAVLatent": "video_latent",
         }.get(node.get("class_type"))
         if latent_input is not None and slot == 0:

@@ -19,12 +19,15 @@ if __package__:
     from .nodes.nodes_minimax_h3_director import MiniMaxH3Director
     from .nodes.nodes_minimax_h3_director_guide import MiniMaxH3DirectorGuide
     from .nodes.refmod_export import DaSiWaH3RefModExport
+    from .nodes.nodes_mimic import DaSiWaMimicMarks, DaSiWaMimicForeground, DaSiWaMimicClay, DaSiWaMimicSave, DaSiWaMimicLoad
     from .nodes.h3_continuity.nodes import DaSiWaH3ContinuityAppend, DaSiWaH3ContinuityPublish
     from .nodes.h3_continuity.segment_nodes import DaSiWaH3ContinuitySegmentPrepare, DaSiWaH3ContinuitySegmentDecode
     from .nodes.h3_continuity.assembly_node import DaSiWaH3ClipAssemble
     from .nodes.h3_continuity.transition import DaSiWaH3TransitionGuide, DaSiWaH3TransitionRender
     from .nodes.h3_continuity import routes as continuity_routes
     continuity_routes.register_routes(getattr(PromptServer, "instance", None))
+    from .nodes.h3_protection.protection import DaSiWaH3AnchorProtection
+    from .nodes.h3_protection.attention import DaSiWaH3KeystoneAttention
     from .nodes.nodes_minimax_h3_cache import MiniMaxH3Cache
     from .nodes.nodes_minimax_h3_tiled_upscale import DaSiWaH3TiledUpscale
     from .nodes.nodes_minimax_h3_regenerate import DaSiWaH3HiResRegenerate
@@ -73,6 +76,11 @@ if __package__:
         "MiniMaxH3Director": MiniMaxH3Director,
         "MiniMaxH3DirectorGuide": MiniMaxH3DirectorGuide,
         "DaSiWaH3RefModExport": DaSiWaH3RefModExport,
+        "DaSiWaMimicMarks": DaSiWaMimicMarks,
+        "DaSiWaMimicForeground": DaSiWaMimicForeground,
+        "DaSiWaMimicClay": DaSiWaMimicClay,
+        "DaSiWaMimicSave": DaSiWaMimicSave,
+        "DaSiWaMimicLoad": DaSiWaMimicLoad,
         "DaSiWaH3ContinuityAppend": DaSiWaH3ContinuityAppend,
         "DaSiWaH3ContinuityPublish": DaSiWaH3ContinuityPublish,
         "DaSiWaH3ContinuitySegmentPrepare": DaSiWaH3ContinuitySegmentPrepare,
@@ -80,6 +88,8 @@ if __package__:
         "DaSiWaH3ClipAssemble": DaSiWaH3ClipAssemble,
         "DaSiWaH3TransitionGuide": DaSiWaH3TransitionGuide,
         "DaSiWaH3TransitionRender": DaSiWaH3TransitionRender,
+        "DaSiWaH3AnchorProtection": DaSiWaH3AnchorProtection,
+        "DaSiWaH3KeystoneAttention": DaSiWaH3KeystoneAttention,
         "MiniMaxH3Cache": MiniMaxH3Cache,
         "DaSiWaH3TiledUpscale": DaSiWaH3TiledUpscale,
         "DaSiWaH3HiResRegenerate": DaSiWaH3HiResRegenerate,
@@ -121,6 +131,11 @@ if __package__:
         "MiniMaxH3Director": "MiniMaxH3 Director",
         "MiniMaxH3DirectorGuide": "MiniMaxH3 Director Guide",
         "DaSiWaH3RefModExport": "MiniMaxH3 Create RefMod",
+        "DaSiWaMimicMarks": "Mimic • Mark People & Objects",
+        "DaSiWaMimicForeground": "Mimic • Remove Background",
+        "DaSiWaMimicClay": "Mimic • Clay Figures",
+        "DaSiWaMimicSave": "Mimic • Save",
+        "DaSiWaMimicLoad": "Mimic • Load",
         "DaSiWaH3ContinuityAppend": "MiniMaxH3 Continuity • Append & Stage",
         "DaSiWaH3ContinuityPublish": "MiniMaxH3 Continuity • Publish Export",
         "DaSiWaH3ContinuitySegmentPrepare": "MiniMaxH3 Continuity • Segment Prepare",
@@ -128,6 +143,8 @@ if __package__:
         "DaSiWaH3ClipAssemble": "MiniMaxH3 • Join Clips",
         "DaSiWaH3TransitionGuide": "MiniMaxH3 • Transition Guide",
         "DaSiWaH3TransitionRender": "MiniMaxH3 • Transition Render",
+        "DaSiWaH3AnchorProtection": "MiniMaxH3 Anchor Protection",
+        "DaSiWaH3KeystoneAttention": "MiniMaxH3 Keystone Attention",
         "MiniMaxH3Cache": "MiniMaxH3 Cache",
         "DaSiWaH3TiledUpscale": "MiniMaxH3 Enhanced Upscale",
         "DaSiWaH3HiResRegenerate": "MiniMaxH3 • Hi-Res Regenerate",

@@ -82,7 +82,14 @@ def parse_settings(raw, duration_seconds=None):
     session = safe_id(session)
     if session == "_imports":
         raise ValueError("_imports is reserved for uploaded source videos.")
-    overlap = int(value.get("overlap_frames", 22))
+    degradation = value.get("degradation_protection", False)
+    if not isinstance(degradation, bool):
+        raise ValueError("Degradation protection must be true or false.")
+    tail_guide = value.get("tail_guide", True)
+    if not isinstance(tail_guide, bool):
+        raise ValueError("Tail guide must be true or false.")
+    # Protection frees the last 17 held frames and needs clean frames before them.
+    overlap = int(value.get("overlap_frames", 39 if degradation else 22))
     if overlap not in (5, 22, 39, 56, 73):
         raise ValueError("Use 5, 22, 39, 56 or 73 context frames.")
     if version == 3 and operation == "continue":
@@ -117,10 +124,14 @@ def parse_settings(raw, duration_seconds=None):
     output_mode = value.get("output_mode", "full")
     if not isinstance(output_mode, str) or output_mode not in {"full", "segment"}:
         raise ValueError("Continuity output_mode must be full or segment.")
+    anchor_id = value.get("anchor_id", "") or ""
+    if anchor_id:
+        anchor_id = safe_id(anchor_id)
     return {**value, "output_mode": output_mode, "version": version, "operation": operation, "capture": capture, "session": session,
             "source_kind": source_kind, "source_video_id": video_id, "use_references": use_references,
             "source_id": source, "overlap_frames": overlap, "extension_frames": extension,
-            "continuation_prompt": prompt, "idea": idea}
+            "continuation_prompt": prompt, "idea": idea,
+            "degradation_protection": degradation, "tail_guide": tail_guide, "anchor_id": anchor_id}
 
 
 def _window_context(settings):

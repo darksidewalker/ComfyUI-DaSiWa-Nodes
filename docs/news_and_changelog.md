@@ -2,9 +2,13 @@
 
 Collection-wide news and change history for the DaSiWa Custom Nodes — one place to see what changed across every node. Per-node deep dives (UI guides, wiring, options) stay in their own docs, linked from the README.
 
-This changelog covers **2026-07-05 → 2026-12-27**. Older history lives in the git log. Entries within each section are listed **newest first**.
+This changelog covers **2026-07-05 → 2027-01-01**. Older history lives in the git log. Entries within each section are listed **newest first**.
 
 ## News
+
+- **H3 continuations can hold their first frame (0.5.97).** Two new nodes, after Geiru Context Suite (roycho87, GPL-3.0): **MiniMaxH3 Anchor Protection** masks the previous clip's tail into the fresh target (last 17 frames free, context-noise ramp) and puts the chain's first frame into latent 0; **MiniMaxH3 Keystone Attention** re-splits attention between that keystone and the carried frames on 13 blocks. It works from the first continuation on. The anchor is the first clip of the chain, or the clip named in `anchor_id`, for example after a scene change; then that clip's own first single-frame latent is used. *Capstone back* also shows the model the anchor's last single-frame latent behind the clip. Opt-in with `degradation_protection` in the continuity settings; the overlap then defaults to 39 frames instead of 22, and a shorter one lowers `drop_last` by itself. `tail_guide: false` leaves out the clean tail guide that normally runs beside it (experimental). Existing graphs are unchanged. CPU tests: `tests/test_h3_protection.py`.
+
+- **Mimics: copy a movement, not the person (0.5.96).** A Mimic is a small file that holds one movement as grey figures with a short instruction; MiniMax H3 lets your own characters move the same way. Nothing is trained. **Mimic • Clay Figures** turns filmed people into plain grey figures (holding hands and hugs stay as filmed), **Mimic • Mark People & Objects** follows exactly who or what you mark on the first frame, **Mimic • Remove Background** keeps everything that moves in front of the background without recognising anybody and with **complete_people** brings back heads, arms and legs that drop out behind something bright or fast (SAM 3.1), **Mimic • Save** writes the file (`<name>_mimic_<type>_refmod.safetensors`), **Mimic • Load** gives the clip and the text back for other video models. The file is an ordinary RefMod: choose it in the Director's **REFMOD** overlay. A RefMod saved with the concept *motion* now gets the role *Motion* there by itself. DEAS has a wizard for it. See [Mimics](mimics.md).
 
 - **RefMods can say what they are for, and Cast cards work in continuations (0.5.95, [#112](https://github.com/darksidewalker/ComfyUI-DaSiWa-Nodes/issues/112), [#113](https://github.com/darksidewalker/ComfyUI-DaSiWa-Nodes/issues/113)):** a saved RefMod has a **Role in Prompt Forge**: *Auto* (as before), *Identity / Subject* with an optional Subject number, *Motion* or *Custom*. A video RefMod that only shows a person is no longer described as movement and pacing. The Forge **Cast and scene** cards now also appear in a REF2VA continuation that uses the references; only new or changed pictures are read. Two fixes with it: Cast cards were silently ignored in REF2VA as soon as a video, sound or RefMod was among the references, and Forge ignored the prompt description typed for a RefMod with one member. [Director guide →](minimax_h3_director.md)
 
@@ -316,6 +320,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.5.97 | 12-31 | H3 Anchor Protection + Keystone Attention: upstream-anchor degradation protection, opt-in via continuity settings |
 | 0.5.95 | 12-27 | RefMod role in Prompt Forge (#112); Cast cards in REF2VA continuations (#113) and beside video, sound and RefMod references |
 | 0.5.94 | 12-27 | Status Switch: no canvas redraw before every run, which left Preview as Text empty or stale (#114) |
 | 0.5.77 | 12-08 | Fix: `nodes/_routes.py` resolves the live server at decoration time instead of pinning it at import (stale-server 404s in the wildcard route tests since 0.5.74); CI green |

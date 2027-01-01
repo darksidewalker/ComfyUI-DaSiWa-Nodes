@@ -164,6 +164,16 @@ class MiniMaxH3DirectorGuide:
         context.update(layout=layout, resolved_prompt=updated["resolved_prompt"],
                        provenance={"source_kind": settings["source_kind"],
                                    "source_video_id": settings.get("source_video_id", "")})
+        if settings.get("degradation_protection"):
+            from .h3_protection.anchor import resolve_anchor, validate_anchor
+            anchor = resolve_anchor(store, settings["session"], context["source_id"],
+                                    settings.get("anchor_id") or None)
+            validate_anchor(store, settings["session"], anchor, guide["mode"],
+                            guide["width"], guide["height"])
+            context["anchor_id"] = anchor
+            if not settings["tail_guide"]:
+                # Anchor Protection alone carries the tail, as held frames in the target.
+                return positive, target, context
         return add_tail(positive, previous, target, layout), target, context
 
     def _apply_native(self, clip, vae, guide, audio_vae=None):

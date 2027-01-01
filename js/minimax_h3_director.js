@@ -784,7 +784,7 @@ function install(node) {
       for (const value of [5, 22, 39, 56, 73]) overlap.append(new Option(`${value} frames`, String(value)));
       overlap.value = String(c.overlap_frames); overlap.onchange = () => { c.overlap_frames = Number(overlap.value); emit(); render(); };
       const contextLabel = document.createElement("label"); contextLabel.append(document.createTextNode("Preferred context (shrinks to fit) "), overlap); content.append(contextLabel);
-      const refs = document.createElement("input"); refs.type = "checkbox"; refs.checked = c.use_references; refs.setAttribute("aria-label", "Use REF2VA references and RefMods"); refs.onchange = () => { c.use_references = refs.checked; emit(); };
+      const refs = document.createElement("input"); refs.type = "checkbox"; refs.checked = c.use_references; refs.setAttribute("aria-label", "Use REF2VA references and RefMods"); refs.onchange = () => { c.use_references = refs.checked; emit(); render(); };
       const refLabel = document.createElement("label"); refLabel.title = "Apply the currently enabled timeline reference media and RefMods during the extension. References are taken from the Director, not restored from the checkpoint. REF2VA only; start/end images in other modes are not reused."; refLabel.append(refs, document.createTextNode("Use REF2VA references and RefMods")); content.append(refLabel);
       const session = document.createElement("input"); session.type = "text"; session.value = c.session; session.placeholder = "Session ID"; session.setAttribute("aria-label", "Session ID"); allowNativeTextEditing(session);
       session.onchange = () => { switchContinuitySession(session.value); renderAdvanced(); }; const sessionLabel = document.createElement("label"); sessionLabel.append(document.createTextNode("Session "), session); content.append(sessionLabel);
@@ -835,6 +835,11 @@ function install(node) {
         isRemoved: () => nodeRemoved,
       });
     });
+    if (active && isReferenceMode()) {
+      const refs = button(c.use_references ? "References on" : "References off", () => { c.use_references = !c.use_references; emit(); render(); refreshContinuityAdvanced?.(); });
+      refs.classList.toggle("active", c.use_references); refs.setAttribute("aria-pressed", String(!!c.use_references));
+      refs.title = "Send the timeline references and RefMods to the model for this continuation. Off: only the end of the source clip and the prompt are used.";
+    }
     button("Advanced", openContinuityAdvanced);
     if (active) button("Clear source", clearContinuitySource);
     row.append(badge);
@@ -843,6 +848,8 @@ function install(node) {
       const sourceCheck = info(""); sourceCheck.classList.add("ds-h3-source-check"); paintSourceCheck(sourceCheck);
       info("Describe what happens next in Prompt, or use Prompt Forge. Continuity instructions are added automatically. Source stays pinned for rerolls.");
     }
+    if (active && isReferenceMode() && !c.use_references && (activeItems().length || (state.refmods || []).some(r => r.name && r.enabled !== false && Number(r.strength ?? 1) > 0)))
+      info("⚠ Your references are ignored in this continuation. Click References off to turn them on.");
     if (continuityError) info(continuityError);
     if (!active && c.capture && mode() !== "Image Inpaint" && Number(node.widgets?.find(w => w.name === "frame_rate")?.value) !== 24) info("Checkpoint capture requires 24 fps.");
     if (!continuityGraphReady()) info("Capture needs the supplied workflow's Append & Stage → export → Publish path.");

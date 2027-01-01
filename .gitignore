@@ -236,6 +236,8 @@ lorainfo/
 /test/
 /tests/*
 !/tests/test_h3_refmod_export.py
+!/tests/test_mimic.py
+!/tests/test_h3_protection.py
 !/tests/test_h3_refmod_edit.py
 !/tests/test_h3_refmod_export.cjs
 !/tests/test_h3_refmod_export_integration.cjs

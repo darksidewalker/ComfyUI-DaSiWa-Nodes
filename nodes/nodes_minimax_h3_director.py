@@ -219,6 +219,11 @@ class MiniMaxH3Director:
         if continuing and (mode in BASE_MODES or not use_references):
             # Endpoint images cannot compete with the AV tail, and stale timeline
             # files must not block continuation from a separate video/checkpoint.
+            ignored = len(items) + sum(1 for row in state.get("refmods") or []
+                                       if isinstance(row, dict) and row.get("name") and row.get("enabled", True))
+            if mode == "REF2VA" and ignored:
+                log_dasiwa("MiniMax H3 Director", f"[WARNING] {ignored} reference(s) ignored in this continuation. "
+                           "Turn on 'References' in the Continuity row to use them.")
             items = []
         first_frame = last_frame = None
         ref_images, ref_videos, ref_video_audios, ref_audios = {}, {}, {}, {}

@@ -30,7 +30,8 @@ def dasiwa_validate_name(name):
         raise ValueError('RefMod name must be a safe plain basename (no paths or reserved names).')
 
 
-def dasiwa_save_bundle(refs, warnings, name='', description='', concept_type='generic'):
+def dasiwa_save_bundle(refs, warnings, name='', description='', concept_type='generic', extra_tensors=None, extra_metadata=None):
+    # `extra_*`: more content for readers that know it (Mimics); RefMod readers fetch their members by name.
     dasiwa_validate_name(name)
     if not 1 <= len(refs) <= 256:
         raise ValueError('RefMod export requires 1–256 members.')
@@ -53,6 +54,7 @@ def dasiwa_save_bundle(refs, warnings, name='', description='', concept_type='ge
             meta.update(latent_h=int(latent.shape[3]), latent_w=int(latent.shape[4]))
         tensors[f'ref_{index}'] = latent.detach().cpu().contiguous().clone()
         members.append(meta)
+    tensors.update(extra_tensors or {})
     name = name or 'director-' + uuid.uuid4().hex
     root = Path(refmods_roots()[0])
     root.mkdir(parents=True, exist_ok=True)
@@ -62,7 +64,7 @@ def dasiwa_save_bundle(refs, warnings, name='', description='', concept_type='ge
     fd, temporary = tempfile.mkstemp(prefix='.', suffix='.tmp', dir=root)
     os.close(fd)
     try:
-        save_file(tensors, temporary, metadata={'refmod_meta': json.dumps(metadata)})
+        save_file(tensors, temporary, metadata={**(extra_metadata or {}), 'refmod_meta': json.dumps(metadata)})
         with open(temporary, 'rb+') as handle:
             os.fsync(handle.fileno())
         dasiwa_interrupted()
