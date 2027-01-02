@@ -1,4 +1,5 @@
 if __package__:
+    import os
     from server import PromptServer
     from .nodes.nodes_scaling import DaSiWa_ResolutionScaleCalculator, DaSiWa_TorchResize
     from .nodes.nodes_status_switch import DaSiWa_NodeStatusSwitch
@@ -48,6 +49,7 @@ if __package__:
     from .nodes import refmod_library
     refmod_library.register_routes(getattr(PromptServer, "instance", None))
     from .nodes import lora_info  # registers /dasiwa/ltx2/lorainfo + /dasiwa/ltx2/loraimg
+    from .nodes.deas_compat import legacy_nodes
     from .nodes.helper_logging import log_startup_summary
 
     NODE_CLASS_MAPPINGS = {
@@ -160,6 +162,8 @@ if __package__:
 
     }
     log_startup_summary(len(NODE_CLASS_MAPPINGS))
+    # The Director's old id, for DEAS only (#115).
+    NODE_CLASS_MAPPINGS.update(legacy_nodes(os.path.dirname(__file__), MiniMaxH3Director))
 else:
     NODE_CLASS_MAPPINGS = {}
     NODE_DISPLAY_NAME_MAPPINGS = {}

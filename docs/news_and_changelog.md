@@ -11,9 +11,9 @@ This changelog covers **2026-07-05 → 2027-01-02**. Older history lives in the 
   - **Why the old ID is not kept as an alias:** an alias would stay in that conflict. An old graph could still reach the wrong node, depending on the load order. Now every ID means one node, and a graph that was not migrated stops with an error instead.
   - **Workflows you open in the browser** are changed while they load, also inside subgraphs, from API files and from pictures or videos that contain a workflow. Save once to keep the new ID. The other pack's Director is recognised by its inputs and left alone.
   - **Graphs sent straight to `/prompt`** (scripts, API clients) must be changed once: `python tools/migrate_h3_director_id.py --write <file or folder>`. Without `--write` it only reports; each changed file keeps a `.bak` copy. If your own code builds the graph, change the `class_type` there.
-  - **DEAS** needs a version that uses the new ID. Do not update the node pack under an older DEAS.
+  - **DEAS users have nothing to do.** Inside a DEAS environment the node pack also registers the old ID, because released DEAS versions build their graphs with it and check for it during an update. A normal ComfyUI never gets the old ID.
 
-- **LTX Director Guide: motion videos only from the input folder (next version):** the node opened any absolute path a workflow named. It now looks in ComfyUI's input folder only, as the Director's pictures and sounds already do. Videos loaded in the Director are stored there, so nothing changes for them; a hand-written absolute path elsewhere is refused with a message.
+- **LTX Director Guide: motion videos only from the input folder (0.6.0):** the node opened any absolute path a workflow named. It now looks in ComfyUI's input folder only, as the Director's pictures and sounds already do. Videos loaded in the Director are stored there, so nothing changes for them; a hand-written absolute path elsewhere is refused with a message.
 
 - **Anti-Drift: one switch for long H3 chains (0.5.97).** **MiniMaxH3 Director Guide** has a new input **anti_drift**, off by default. It sets what the clean 40-clip chains used: no tail guide and at least 39 overlap frames. It needs the two nodes below behind it, with **drop_last** 0; with the switch off both pass everything through. A change of pose can still jump at a join.
 
@@ -331,7 +331,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
-| 0.6.0 | 01-02 | **Breaking:** node ID `MiniMaxH3Director` → `DaSiWaMiniMaxH3Director`, because another pack registers the old one (#115); workflows migrate when opened, API graphs with `tools/migrate_h3_director_id.py` |
+| 0.6.0 | 01-02 | **Breaking:** node ID `MiniMaxH3Director` → `DaSiWaMiniMaxH3Director`, because another pack registers the old one (#115); workflows migrate when opened, API graphs with `tools/migrate_h3_director_id.py`; DEAS keeps working. LTX Director Guide reads motion videos only from the input folder |
 | 0.5.97 | 12-31 | H3 Anchor Protection + Keystone Attention: upstream-anchor degradation protection, opt-in via continuity settings |
 | 0.5.95 | 12-27 | RefMod role in Prompt Forge (#112); Cast cards in REF2VA continuations (#113) and beside video, sound and RefMod references |
 | 0.5.94 | 12-27 | Status Switch: no canvas redraw before every run, which left Preview as Text empty or stale (#114) |

@@ -433,6 +433,6 @@ class MiniMaxH3Director:
         return guide, length, resolved, int(width), int(height), selected_model, mode in BASE_MODES or mode == "Image Inpaint", mode == "Image Inpaint", frame_rate
 
 
-# "MiniMaxH3Director" until 0.6.0: another pack registers that id too (#115). Do not add it back.
+# "MiniMaxH3Director" until 0.6.0: another pack registers that id too (#115). Only DEAS still gets it (deas_compat.py).
 NODE_CLASS_MAPPINGS = {"DaSiWaMiniMaxH3Director": MiniMaxH3Director}
 NODE_DISPLAY_NAME_MAPPINGS = {"DaSiWaMiniMaxH3Director": "MiniMaxH3 Director"}
