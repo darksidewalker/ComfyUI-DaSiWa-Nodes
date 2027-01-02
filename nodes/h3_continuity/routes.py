@@ -123,6 +123,7 @@ def register_routes(server=None):
     @routes.post("/df_h3_continuity/analyze")
     async def analyze(request):
         from .. import h3_forge
+        from ..llm_backends import request_settings
         def release_memory():
             if server.prompt_queue.get_tasks_remaining() > 0:
                 raise h3_forge.ForgeError("busy", "A workflow started. Draft after it finishes.")
@@ -139,9 +140,9 @@ def register_routes(server=None):
             session_id, clip_id = safe_id(body["session"]), safe_id(body["clip_id"])
             idea = body.get("idea", "")
             model = body.get("model", "")
-            settings = body.get("settings", {})
-            if not isinstance(idea, str) or len(idea) > 12000 or not isinstance(model, str) or not isinstance(settings, dict):
-                raise ValueError("Invalid idea, model or Forge settings.")
+            if not isinstance(idea, str) or len(idea) > 12000 or not isinstance(model, str):
+                raise ValueError("Invalid idea or model.")
+            settings = request_settings(server, request, body)
             store = ClipStore()
             kind = body.get("source_kind", "checkpoint")
             if kind == "video":

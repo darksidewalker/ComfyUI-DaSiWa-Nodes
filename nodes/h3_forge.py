@@ -110,7 +110,7 @@ from .h3_prompting import (
 from .h3_people import FIND_PEOPLE_PROMPT, crop_image_b64, parse_people, picture_size
 from .h3_cast import (CAST_TEXT_MAX, MAX_CHARACTERS, cast_for, cast_look, cast_unit, carded_tags, character_cards,
                       describe_message, given_cast, reference_card_lines, scene_unit, usable_reading)
-from .llm_backends import (IMAGE_MAX_EDGE, NUM_PREDICT, refresh_server_model_choices,
+from .llm_backends import (IMAGE_MAX_EDGE, NUM_PREDICT, refresh_server_model_choices, request_settings,
                            check_fits, context_for, server_context_error, sets_its_context)
 from .helper_minimax_h3_prompt_builder import retention_contract, VISUAL_MARKERS, AUDIO_MARKERS
 
@@ -1141,7 +1141,7 @@ def register_routes():
     async def forge_models(request):
         try:
             body = await request.json()
-            models, errors = await asyncio.to_thread(list_all, body.get("settings"))
+            models, errors = await asyncio.to_thread(list_all, request_settings(server, request, body))
             # Workflow discovery uses operator configuration, not dialog settings.
             await asyncio.to_thread(refresh_server_model_choices)
         except ForgeError as exc:
@@ -1171,6 +1171,7 @@ def register_routes():
             return web.json_response({"error": "busy", "message": "A workflow is running. Find people after it finishes."}, status=409)
         try:
             body = await request.json()
+            body["settings"] = request_settings(server, request, body)
             result = await asyncio.to_thread(find_people, body, folder_paths.get_input_directory(), _release)
         except ForgeError as exc:
             return web.json_response({"error": exc.code, "message": exc.message}, status=422)
@@ -1185,6 +1186,7 @@ def register_routes():
             return web.json_response({"error": "busy", "message": "A workflow is running. The cast is read after it finishes."}, status=409)
         try:
             body = await request.json()
+            body["settings"] = request_settings(server, request, body)
             result = await asyncio.to_thread(read_cast, body, folder_paths.get_input_directory(), _release)
         except ForgeError as exc:
             return web.json_response({"error": exc.code, "message": exc.message}, status=422)
@@ -1206,6 +1208,7 @@ def register_routes():
             return web.json_response({"error": "busy", "message": "A workflow is running. Forge the prompt before you queue, or wait for it to finish."}, status=409)
         try:
             body = await request.json()
+            body["settings"] = request_settings(server, request, body)
             result = await asyncio.to_thread(generate, body, folder_paths.get_input_directory(), _release)
         except ForgeError as exc:
             return web.json_response({"error": exc.code, "message": exc.message, "raw": exc.raw}, status=422)
@@ -1221,6 +1224,7 @@ def register_routes():
             return web.json_response({"error": "busy", "message": "A workflow is running. Write the prompt before you queue, or wait for it to finish."}, status=409)
         try:
             body = await request.json()
+            body["settings"] = request_settings(server, request, body)
             result = await asyncio.to_thread(write, body, folder_paths.get_input_directory(), _release)
         except ForgeError as exc:
             return web.json_response({"error": exc.code, "message": exc.message, "raw": exc.raw}, status=422)

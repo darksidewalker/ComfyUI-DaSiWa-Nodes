@@ -153,27 +153,41 @@ def _list_llm_models():
     return ["None"] + models
 
 
+def _inside_llm_folders(name):
+    """Path of an existing model inside a configured LLM folder, else None.
+
+    Names come from workflows and HTTP requests, so absolute paths and ``..`` must
+    not leave those folders. Links the user put there are followed.
+    """
+    for base in _folder_paths_for_llm():
+        root = os.path.abspath(base)
+        path = os.path.abspath(os.path.join(root, name))
+        try:
+            inside = os.path.commonpath((root, path)) == root
+        except ValueError:  # another Windows drive
+            inside = False
+        if inside and os.path.exists(path):
+            return path
+    return None
+
+
 def _resolve_model_path(model_name, custom_path, allow_gguf=False):
     path = (custom_path or "").strip()
     if path:
-        path = os.path.expanduser(path)
-        if not os.path.isabs(path):
-            for base in _folder_paths_for_llm():
-                candidate = os.path.join(base, path)
-                if os.path.exists(candidate):
-                    path = candidate
-                    break
-        if not os.path.exists(path):
-            raise FileNotFoundError(f"LLM path does not exist: {path}")
-        return _normalize_model_path(path, allow_gguf=allow_gguf)
+        found = _inside_llm_folders(os.path.expanduser(path))
+        if not found:
+            raise FileNotFoundError(
+                f"custom_path is not in a ComfyUI LLM folder: {path}. Put the model in ComfyUI/models/llm, "
+                "or add its folder as 'llm' in ComfyUI's extra_model_paths.yaml and restart ComfyUI."
+            )
+        return _normalize_model_path(found, allow_gguf=allow_gguf)
 
     if not model_name or model_name == "None":
         raise ValueError("Choose an already installed LLM model or provide a custom_path.")
 
-    for base in _folder_paths_for_llm():
-        candidate = os.path.join(base, model_name)
-        if os.path.exists(candidate):
-            return _normalize_model_path(candidate, allow_gguf=allow_gguf)
+    found = _inside_llm_folders(model_name)
+    if found:
+        return _normalize_model_path(found, allow_gguf=allow_gguf)
 
     try:
         full_path = folder_paths.get_full_path("llm", model_name)

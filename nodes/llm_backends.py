@@ -16,6 +16,7 @@ from urllib import error as urlerror
 from urllib import parse as urlparse
 from urllib import request as urlrequest
 
+from .deas_compat import in_deas_environment
 from .helper_logging import log_dasiwa
 
 IMAGE_MAX_EDGE = 1024
@@ -179,11 +180,12 @@ SETTING_KEYS = {
 }
 
 
-def comfy_settings():
+def comfy_settings(path=None):
     """The LLM server values from ComfyUI's settings file, or {} when there is none."""
     try:
-        import folder_paths
-        path = os.path.join(folder_paths.get_user_directory(), "default", "comfy.settings.json")
+        if path is None:
+            import folder_paths
+            path = os.path.join(folder_paths.get_user_directory(), "default", "comfy.settings.json")
         with open(path, encoding="utf-8") as handle:
             saved = json.load(handle)
     except Exception:
@@ -209,6 +211,23 @@ def workflow_server_settings():
         "openai_url": _workflow_url(openai_url),
         "openai_api_key": api_key,
     }
+
+
+def request_settings(server, request, body):
+    """Settings for one HTTP request. The caller never chooses the server address:
+    it would make ComfyUI fetch any URL and send it pictures (SSRF).
+
+    Addresses and the key come from that user's saved ComfyUI settings. Inside a
+    DEAS environment DEAS owns the LLM settings and passes them with the request."""
+    sent = body.get("settings")
+    sent = sent if isinstance(sent, dict) else {}
+    if any(key in sent for key in SETTING_KEYS) and in_deas_environment(os.path.dirname(os.path.dirname(__file__))):
+        return sent
+    try:
+        path = server.user_manager.get_request_user_filepath(request, "comfy.settings.json", create_dir=False)
+    except KeyError:
+        raise ForgeError("bad_user", "Unknown ComfyUI user. Reload the page and sign in again.") from None
+    return {**(comfy_settings(path) if path else {}), "unload_after": sent.get("unload_after")}
 
 
 # Server models as entries in a node's model list, beside the local files.
@@ -327,10 +346,20 @@ def _is_this_machine(url):
     return host in ("127.0.0.1", "localhost", "::1", "0.0.0.0")
 
 
+class _RefuseRedirects(urlrequest.HTTPRedirectHandler):
+    """A redirect would carry the request, and its API key, to an address nobody configured."""
+
+    def redirect_request(self, *_args, **_kwargs):
+        return None  # urllib then raises HTTPError with the 3xx status
+
+
+_opener = urlrequest.build_opener(_RefuseRedirects)
+
+
 def _http(url, payload=None, timeout=10, headers=None):
     data = json.dumps(payload).encode() if payload is not None else None
     req = urlrequest.Request(url, data=data, headers={"Content-Type": "application/json", **(headers or {})})
-    with urlrequest.urlopen(req, timeout=timeout) as resp:
+    with _opener.open(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode() or "{}")
 
 
@@ -346,7 +375,7 @@ def _stream_lines(url, payload, timeout, cancel, headers=None):
     during the prompt read before the first token, as soon as one arrives.
     """
     req = urlrequest.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", **(headers or {})})
-    with urlrequest.urlopen(req, timeout=timeout) as resp:
+    with _opener.open(req, timeout=timeout) as resp:
         for raw in resp:
             if cancel is not None and cancel.is_set():
                 raise ForgeError("cancelled", CANCELLED)
@@ -592,7 +621,7 @@ class OpenAICompatible:
         try:
             req = urlrequest.Request(f"{self.root}/api/models/unload/{urlparse.quote(name, safe='')}", data=b"{}",
                                      headers={"Content-Type": "application/json", **self.headers})
-            with urlrequest.urlopen(req, timeout=30) as resp:
+            with _opener.open(req, timeout=30) as resp:
                 return 200 <= resp.status < 300
         except Exception:
             return False

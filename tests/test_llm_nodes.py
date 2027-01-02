@@ -191,6 +191,8 @@ def test_gguf_vision_analyze_real_loader_boundary(monkeypatch, tmp_path, has_pro
     projector = tmp_path / "model-mmproj.gguf"
     if has_projector:
         projector.write_bytes(b"projector fixture")
+    from nodes import llm_runtime
+    monkeypatch.setattr(llm_runtime, "_folder_paths_for_llm", lambda: [str(tmp_path)])
     selection = node_defaults(llm.DaSiWa_LLMModelSelector)
     selection.update(backend="llama_cpp", custom_path=str(model), cache_mode="cached", llama_n_gpu_layers=0)
     config, = llm.DaSiWa_LLMModelSelector().select(**selection)

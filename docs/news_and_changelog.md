@@ -6,6 +6,11 @@ This changelog covers **2026-07-05 → 2027-01-02**. Older history lives in the 
 
 ## News
 
+- **Security: requests and workflows can no longer choose the LLM server or a model path outside the LLM folders (0.6.1). Please update.** The Comfy Registry marked earlier versions with *ssrf*, *arbitrary-file-read* and *path-traversal* without naming a place; a check of the code found these:
+  - **Server address:** Prompt Forge and the Prompt Writer took the address and API key from the request. Anyone who could reach ComfyUI's port could make it call any address and send it pictures from the input folder. ComfyUI now uses only the address saved under **Settings → DaSiWa → LLM servers**. Nothing changes in the browser. Your own scripts can no longer pass an address; save it in the settings. DEAS still passes its own.
+  - **Redirects:** an LLM server that answers with a redirect gets an error instead of being followed, because the API key would go along. Enter the final address, for example `https://` instead of `http://`.
+  - **Breaking, model paths:** `custom_path` in **DaSiWa LLM Model Selector** opened any folder on the PC, and a model name could contain `..`. Both now stay inside `ComfyUI/models/llm` and the folders set as `llm` in `extra_model_paths.yaml`. If your models are elsewhere, add that folder there and restart ComfyUI. Links inside these folders still work.
+
 - **Breaking: the MiniMaxH3 Director has a new node ID (0.6.0, [#115](https://github.com/darksidewalker/ComfyUI-DaSiWa-Nodes/issues/115)).** `MiniMaxH3Director` is now `DaSiWaMiniMaxH3Director`. The name on the node and its inputs, outputs and settings stay the same, and so does `MiniMaxH3DirectorGuide`.
   - **Why it was needed:** [AIMixer/ComfyUI_MiniMaxH3_Director](https://github.com/AIMixer/ComfyUI_MiniMaxH3_Director) registers the same ID for a different node. ComfyUI keeps only one node per ID and replaces the other without a warning. With both packs installed, the load order decided which Director you got; the other one was missing, and both editors attached to the same node.
   - **Why the old ID is not kept as an alias:** an alias would stay in that conflict. An old graph could still reach the wrong node, depending on the load order. Now every ID means one node, and a graph that was not migrated stops with an error instead.
@@ -331,6 +336,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.6.1 | 01-02 | Security: LLM server address only from the saved settings, no redirects; **breaking:** `custom_path` only inside the configured LLM folders |
 | 0.6.0 | 01-02 | **Breaking:** node ID `MiniMaxH3Director` → `DaSiWaMiniMaxH3Director`, because another pack registers the old one (#115); workflows migrate when opened, API graphs with `tools/migrate_h3_director_id.py`; DEAS keeps working. LTX Director Guide reads motion videos only from the input folder |
 | 0.5.97 | 12-31 | H3 Anchor Protection + Keystone Attention: upstream-anchor degradation protection, opt-in via continuity settings |
 | 0.5.95 | 12-27 | RefMod role in Prompt Forge (#112); Cast cards in REF2VA continuations (#113) and beside video, sound and RefMod references |

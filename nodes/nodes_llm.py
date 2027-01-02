@@ -67,7 +67,7 @@ class DaSiWa_LLMModelSelector:
         return {
             "required": {
                 "model": (_list_llm_models() + server_model_choices(), {"description": "Local model under ComfyUI/models/llm, or a cached 'Ollama:' / 'Server:' choice that sets its backend automatically. Uses saved DaSiWa LLM server settings automatically in single-user mode; service environment values take priority. Discovery runs in the background; press R afterwards."}),
-                "custom_path": ("STRING", {"default": "", "description": "Optional absolute path, or relative path under ComfyUI/models/llm. Overrides model when set."}),
+                "custom_path": ("STRING", {"default": "", "description": "Optional path of a model inside ComfyUI/models/llm or another folder set as llm in extra_model_paths.yaml. Overrides model when set."}),
                 "backend": (["transformers", "llama_cpp", "ollama", "openai", "ollama_server"], {"default": "transformers", "description": "Transformers loads local model folders; llama.cpp loads local GGUFs; ollama is legacy loopback. openai/ollama_server use operator-configured endpoints."}),
                 "task": (["auto", "text", "vision"], {"default": "auto", "description": "Use vision when analyzing connected images/frame batches."}),
                 "device": (["auto", "cuda", "cpu"], {"default": "auto", "description": "Device placement for the model."}),

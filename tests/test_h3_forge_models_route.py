@@ -11,9 +11,12 @@ from aiohttp.test_utils import TestClient, TestServer
 from nodes import h3_forge as forge
 
 
-def test_models_route_refreshes_operator_cache_off_thread(monkeypatch):
+def test_models_route_refreshes_operator_cache_off_thread(monkeypatch, tmp_path):
     routes = web.RouteTableDef()
-    server = types.SimpleNamespace(routes=routes)
+    saved = tmp_path / "comfy.settings.json"
+    saved.write_text(json.dumps({"DaSiWa.H3Forge.OpenAIURL": "http://saved-fixture.invalid"}))
+    users = types.SimpleNamespace(get_request_user_filepath=lambda request, file, create_dir: str(saved))
+    server = types.SimpleNamespace(routes=routes, user_manager=users)
     monkeypatch.setitem(sys.modules, "server", types.SimpleNamespace(
         PromptServer=types.SimpleNamespace(instance=server)))
     calls = []
@@ -46,5 +49,7 @@ def test_models_route_refreshes_operator_cache_off_thread(monkeypatch):
     asyncio.run(exercise())
     assert [call[0] for call in calls] == ["dialog", "workflow"]
     assert all(call[1] != caller for call in calls)
-    assert calls[0][2] == dialog
+    # The request named another server and a key; only the saved address is used.
+    assert calls[0][2] == {"ollama_url": "", "openai_url": "http://saved-fixture.invalid",
+                           "openai_api_key": "", "unload_after": None}
     assert calls[1][2] is None

@@ -31,7 +31,8 @@ app.registerExtension({
 function settingValue(id) {
   try { return app.extensionManager?.setting?.get(id) ?? app.ui?.settings?.getSettingValue(id) ?? ""; } catch { return ""; }
 }
-const forgeSettings = () => ({ ollama_url: settingValue(SETTING_OLLAMA) || "", openai_url: settingValue(SETTING_OPENAI) || "", openai_api_key: settingValue(SETTING_OPENAI_KEY) || "", unload_after: settingValue(SETTING_UNLOAD) || "local" });
+// The server reads addresses and the key from ComfyUI's saved settings; a request cannot choose them.
+const forgeSettings = () => ({ unload_after: settingValue(SETTING_UNLOAD) || "local" });
 const SOURCE_NAME = { local: "ComfyUI models/llm (loads inside ComfyUI)", ollama: "Ollama", openai: "OpenAI-compatible server" };
 const NO_MODELS = "No models found. Easiest fix: put a vision model folder (for example Qwen3-VL-8B-Instruct from Hugging Face) in ComfyUI/models/llm and reopen Forge. Or install Ollama and run: ollama pull qwen3-vl:8b. Other servers: Settings > DaSiWa > H3 Forge.";
 
