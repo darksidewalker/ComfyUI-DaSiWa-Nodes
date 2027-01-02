@@ -13,7 +13,7 @@ import folder_paths
 import node_helpers
 from comfy_extras import nodes_lt
 from comfy_api.latest import io
-from .director import GuideData, MotionGuideData, _resize_image
+from .director import GuideData, MotionGuideData, _resize_image, input_file
 from .patches import get_current_node_id
 import weakref
 
@@ -181,19 +181,14 @@ def _dilate_latent(latent: dict, horizontal_scale: int, vertical_scale: int) -> 
     return {"samples": dilated_samples, "noise_mask": dilated_mask}
 
 def _resolve_input_video_path(video_file):
-    if os.path.isabs(str(video_file)) and os.path.exists(str(video_file)):
-        return str(video_file)
-    input_dir = folder_paths.get_input_directory()
-    candidate = os.path.join(input_dir, str(video_file))
-    if os.path.exists(candidate):
-        return candidate
-    try:
-        annotated = folder_paths.get_annotated_filepath(str(video_file))
-        if annotated and os.path.exists(annotated):
-            return annotated
-    except Exception:
-        pass
-    raise FileNotFoundError(f"Could not find motion guide video: {video_file}")
+    """The timeline comes from the browser, so its files are looked up in the input folder only."""
+    path = input_file(video_file)
+    if path is None:
+        raise FileNotFoundError(
+            f"Could not find motion guide video in the ComfyUI input folder: {video_file}. "
+            "Load the video again in the LTX Director."
+        )
+    return path
 
 class ResampleGuideFrames:
     def execute(self, images, source_fps, target_fps, target_num_frames, mode):
