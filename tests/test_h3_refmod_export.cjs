@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const file = path.join(__dirname, '../js/refmod_export.js');
 const load = () => import('data:text/javascript;base64,' + Buffer.from(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '').toString('base64'));
 const graph = () => ({
-  1: { class_type: 'MiniMaxH3Director', inputs: {} },
+  1: { class_type: 'DaSiWaMiniMaxH3Director', inputs: {} },
   2: { class_type: 'VAELoader', inputs: { vae_name: 'visual.safetensors' } },
   3: { class_type: 'VAELoader', inputs: { vae_name: 'audio.safetensors' } },
   4: { class_type: 'MiniMaxH3DirectorGuide', inputs: { guide: ['1', 0], vae: ['2', 0], audio_vae: ['3', 0], clip: ['8', 0] } },

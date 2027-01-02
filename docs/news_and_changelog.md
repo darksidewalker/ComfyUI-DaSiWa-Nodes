@@ -2,9 +2,16 @@
 
 Collection-wide news and change history for the DaSiWa Custom Nodes — one place to see what changed across every node. Per-node deep dives (UI guides, wiring, options) stay in their own docs, linked from the README.
 
-This changelog covers **2026-07-05 → 2027-01-01**. Older history lives in the git log. Entries within each section are listed **newest first**.
+This changelog covers **2026-07-05 → 2027-01-02**. Older history lives in the git log. Entries within each section are listed **newest first**.
 
 ## News
+
+- **Breaking: the MiniMaxH3 Director has a new node ID (0.6.0, [#115](https://github.com/darksidewalker/ComfyUI-DaSiWa-Nodes/issues/115)).** `MiniMaxH3Director` is now `DaSiWaMiniMaxH3Director`. The name on the node and its inputs, outputs and settings stay the same, and so does `MiniMaxH3DirectorGuide`.
+  - **Why it was needed:** [AIMixer/ComfyUI_MiniMaxH3_Director](https://github.com/AIMixer/ComfyUI_MiniMaxH3_Director) registers the same ID for a different node. ComfyUI keeps only one node per ID and replaces the other without a warning. With both packs installed, the load order decided which Director you got; the other one was missing, and both editors attached to the same node.
+  - **Why the old ID is not kept as an alias:** an alias would stay in that conflict. An old graph could still reach the wrong node, depending on the load order. Now every ID means one node, and a graph that was not migrated stops with an error instead.
+  - **Workflows you open in the browser** are changed while they load, also inside subgraphs, from API files and from pictures or videos that contain a workflow. Save once to keep the new ID. The other pack's Director is recognised by its inputs and left alone.
+  - **Graphs sent straight to `/prompt`** (scripts, API clients) must be changed once: `python tools/migrate_h3_director_id.py --write <file or folder>`. Without `--write` it only reports; each changed file keeps a `.bak` copy. If your own code builds the graph, change the `class_type` there.
+  - **DEAS** needs a version that uses the new ID. Do not update the node pack under an older DEAS.
 
 - **Anti-Drift: one switch for long H3 chains (0.5.97).** **MiniMaxH3 Director Guide** has a new input **anti_drift**, off by default. It sets what the clean 40-clip chains used: no tail guide and at least 39 overlap frames. It needs the two nodes below behind it, with **drop_last** 0; with the switch off both pass everything through. A change of pose can still jump at a join.
 
@@ -322,6 +329,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.6.0 | 01-02 | **Breaking:** node ID `MiniMaxH3Director` → `DaSiWaMiniMaxH3Director`, because another pack registers the old one (#115); workflows migrate when opened, API graphs with `tools/migrate_h3_director_id.py` |
 | 0.5.97 | 12-31 | H3 Anchor Protection + Keystone Attention: upstream-anchor degradation protection, opt-in via continuity settings |
 | 0.5.95 | 12-27 | RefMod role in Prompt Forge (#112); Cast cards in REF2VA continuations (#113) and beside video, sound and RefMod references |
 | 0.5.94 | 12-27 | Status Switch: no canvas redraw before every run, which left Preview as Text empty or stale (#114) |

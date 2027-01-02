@@ -640,7 +640,7 @@ Mutes or bypasses connected nodes with one toggle.
 
 Timeline, references, prompt, canvas and continuity settings for an H3 video with sound.
 
-<sub>Node ID `MiniMaxH3Director` · Category `DaSiWa/MiniMax H3`</sub>
+<sub>Node ID `DaSiWaMiniMaxH3Director` · Category `DaSiWa/MiniMax H3`</sub>
 
 <details><summary>Inputs and outputs</summary>
 

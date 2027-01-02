@@ -23,7 +23,7 @@ const MODE_ACTIVE   = 0;
 const MODE_MUTE     = 2;
 const MODE_BYPASS   = 4;
 const NODE_TYPE     = "DaSiWa_NodeStatusSwitch";
-const DIRECTOR_TYPE = "MiniMaxH3Director";
+const DIRECTOR_TYPE = "DaSiWaMiniMaxH3Director";
 const TARGET_PREFIX = "target_";
 const MAX_TARGETS   = 99;
 

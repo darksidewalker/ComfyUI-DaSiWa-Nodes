@@ -33,7 +33,7 @@ def main():
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url, wait_until="networkidle")
-        page.wait_for_function("!!window.LiteGraph?.registered_node_types['MiniMaxH3Director']", timeout=60000)
+        page.wait_for_function("!!window.LiteGraph?.registered_node_types['DaSiWaMiniMaxH3Director']", timeout=60000)
         page.evaluate("async () => { window.testApp = (await import('/scripts/app.js')).app; }")
         page.evaluate("""() => {
             const ext = testApp.extensions.find(e => e.name === 'DaSiWa.MiniMaxH3Director');
@@ -41,7 +41,7 @@ def main():
             for (const [key, counter] of [['nodeCreated','created'], ['loadedGraphNode','loaded']]) {
                 const old = ext[key];
                 ext[key] = function(node, ...args) {
-                    if (node.comfyClass === 'MiniMaxH3Director') h3Hooks[counter]++;
+                    if (node.comfyClass === 'DaSiWaMiniMaxH3Director') h3Hooks[counter]++;
                     return old.call(this, node, ...args);
                 };
             }
@@ -53,7 +53,7 @@ def main():
                 expected = frames / 24 if active else 10
                 page.evaluate("""({version, frames, active}) => {
                     testApp.graph.clear();
-                    const node = LiteGraph.createNode('MiniMaxH3Director');
+                    const node = LiteGraph.createNode('DaSiWaMiniMaxH3Director');
                     testApp.graph.add(node);
                     const saved = testApp.graph.serialize();
                     const serial = saved.nodes.find(n => String(n.id) === String(node.id));
@@ -74,14 +74,14 @@ def main():
                 }""", {"version": version, "frames": frames, "active": active})
                 page.evaluate("async () => { await testApp.loadGraphData(h3Fixture); }")
                 page.wait_for_function("""expected => {
-                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'MiniMaxH3Director');
+                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'DaSiWaMiniMaxH3Director');
                     return n?.widgets.find(w => w.name === 'duration').value === expected &&
                         JSON.parse(n.widgets.find(w => w.name === 'timeline_data').value).continuity.version === 3;
                 }""", arg=expected, timeout=15000)
                 page.locator(".ds-h3-root").wait_for(state="visible")
                 assert page.locator(".lg-node:has(.ds-h3-root)").count() == int(vue)
                 initial = page.evaluate("""() => {
-                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'MiniMaxH3Director');
+                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'DaSiWaMiniMaxH3Director');
                     const c = JSON.parse(n.widgets.find(w => w.name === 'timeline_data').value).continuity;
                     return {c, hooks: {...h3Hooks}, roots: document.querySelectorAll('.ds-h3-root').length};
                 }""")
@@ -93,7 +93,7 @@ def main():
                 assert "extension_frames" not in initial["c"], initial
                 # Repeated loadedGraphNode must not install a second widget/timer or remigrate.
                 page.evaluate("""() => {
-                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'MiniMaxH3Director');
+                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'DaSiWaMiniMaxH3Director');
                     const ext = testApp.extensions.find(e => e.name === 'DaSiWa.MiniMaxH3Director');
                     ext.loadedGraphNode(n); ext.loadedGraphNode(n);
                     const w = n.widgets.find(w => w.name === 'duration');
@@ -104,12 +104,12 @@ def main():
                 }""")
                 page.evaluate("async () => { await testApp.loadGraphData(h3RoundTrip); }")
                 page.wait_for_function("""() => {
-                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'MiniMaxH3Director');
+                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'DaSiWaMiniMaxH3Director');
                     return n?.widgets.find(w => w.name === 'duration').value === 7.25 &&
                         n.__dasiwaH3State?.().continuity.version === 3;
                 }""", timeout=15000)
                 restored = page.evaluate("""() => {
-                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'MiniMaxH3Director');
+                    const n = testApp.graph._nodes.find(n => n.comfyClass === 'DaSiWaMiniMaxH3Director');
                     return {c: n.__dasiwaH3State().continuity,
                         domWidgets: n.widgets.filter(w => w.name === 'minimax_h3_director_ui').length,
                         builderDuration: JSON.parse(n.widgets.find(w => w.name === 'builder_state').value).duration};

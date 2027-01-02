@@ -15,7 +15,7 @@ def mapping_keys(name):
 
 def test_new_segment_and_assembly_nodes_registered_additively():
     required = {'DaSiWaH3ContinuitySegmentPrepare', 'DaSiWaH3ContinuitySegmentDecode', 'DaSiWaH3ClipAssemble'}
-    legacy = {'MiniMaxH3Director', 'MiniMaxH3DirectorGuide', 'DaSiWaH3ContinuityAppend', 'DaSiWaH3ContinuityPublish', 'DaSiWaH3TiledUpscale'}
+    legacy = {'DaSiWaMiniMaxH3Director', 'MiniMaxH3DirectorGuide', 'DaSiWaH3ContinuityAppend', 'DaSiWaH3ContinuityPublish', 'DaSiWaH3TiledUpscale'}
     assert required | legacy <= mapping_keys('NODE_CLASS_MAPPINGS')
     assert required | legacy <= mapping_keys('NODE_DISPLAY_NAME_MAPPINGS')
 

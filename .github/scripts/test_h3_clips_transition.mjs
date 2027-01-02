@@ -6,7 +6,7 @@ const graph=()=>({
   clip:{class_type:'CLIPLoader',inputs:{clip_name:'qwen.safetensors'}},
   vae:{class_type:'VAELoader',inputs:{vae_name:'video.safetensors'}},
   avae:{class_type:'VAELoader',inputs:{vae_name:'audio.safetensors'}},
-  d:{class_type:'MiniMaxH3Director',inputs:{timeline_data:'{}'}},
+  d:{class_type:'DaSiWaMiniMaxH3Director',inputs:{timeline_data:'{}'}},
   g:{class_type:'MiniMaxH3DirectorGuide',inputs:{clip:['clip',0],vae:['vae',0],guide:['d',0],audio_vae:['avae',0]}},
   guider:{class_type:'BasicGuider',inputs:{model:['model',0],conditioning:['g',0]}},
   noise:{class_type:'RandomNoise',inputs:{noise_seed:7}},

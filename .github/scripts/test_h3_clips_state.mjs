@@ -25,7 +25,7 @@ test('output mode defaults full for every migration and rejects explicit invalid
 });
 test('segment topology rejects mere node presence and accepts connected local render chain',async()=>{
  const {validateSegmentGraph}=await import('../../js/minimax_h3_continuity.js');
- const graph={d:{class_type:'MiniMaxH3Director'},g:{class_type:'MiniMaxH3DirectorGuide',inputs:{guide:['d',0]}},p:{class_type:'DaSiWaH3ContinuitySegmentPrepare',inputs:{context:['g',2]}},dec:{class_type:'DaSiWaH3ContinuitySegmentDecode',inputs:{latent:['p',0],context:['p',1]}},exp:{class_type:'EnhancedVideoCombine',inputs:{images:['dec',0]}},pub:{class_type:'DaSiWaH3ContinuityPublish',inputs:{ticket:['p',2],filename:['exp',0]}}};
+ const graph={d:{class_type:'DaSiWaMiniMaxH3Director'},g:{class_type:'MiniMaxH3DirectorGuide',inputs:{guide:['d',0]}},p:{class_type:'DaSiWaH3ContinuitySegmentPrepare',inputs:{context:['g',2]}},dec:{class_type:'DaSiWaH3ContinuitySegmentDecode',inputs:{latent:['p',0],context:['p',1]}},exp:{class_type:'EnhancedVideoCombine',inputs:{images:['dec',0]}},pub:{class_type:'DaSiWaH3ContinuityPublish',inputs:{ticket:['p',2],filename:['exp',0]}}};
  assert.doesNotThrow(()=>validateSegmentGraph(graph,'d'));
  graph.up={class_type:'DaSiWaH3TiledUpscale',inputs:{latent:['p',0],continuity_context:['p',1]}};graph.dec.inputs.latent=['up',0];assert.doesNotThrow(()=>validateSegmentGraph(graph,'d'));
  graph.up.inputs.latent=['g',0];assert.throws(()=>validateSegmentGraph(graph,'d'),/Segment Prepare/);graph.up.inputs.latent=['p',0];

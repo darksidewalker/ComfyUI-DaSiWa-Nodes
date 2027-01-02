@@ -49,7 +49,7 @@ GROUPS = [
         "DaSiWa_NodeStatusSwitch": "Mutes or bypasses connected nodes with one toggle.",
     }),
     ("MiniMax H3: Director", "docs/minimax_h3_director.md", {
-        "MiniMaxH3Director": "Timeline, references, prompt, canvas and continuity settings for an H3 video with sound.",
+        "DaSiWaMiniMaxH3Director": "Timeline, references, prompt, canvas and continuity settings for an H3 video with sound.",
         "MiniMaxH3DirectorGuide": "Checks the Director's guide and calls ComfyUI's native H3 nodes.",
         "DaSiWaH3RefModExport": "Saves selected media as a reusable RefMod.",
     }),

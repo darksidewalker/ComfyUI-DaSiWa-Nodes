@@ -26,11 +26,11 @@ with sync_playwright() as playwright:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('request', lambda request: queued.append(request.post_data_json) if request.method == 'POST' and request.url.split('?')[0].endswith('/prompt') else None)
     page.goto(url, wait_until='networkidle')
-    page.wait_for_function("Boolean(window.LiteGraph?.registered_node_types.MiniMaxH3Director)")
+    page.wait_for_function("Boolean(window.LiteGraph?.registered_node_types.DaSiWaMiniMaxH3Director)")
     page.evaluate("async()=>{window.testApp=(await import('/scripts/app.js')).app}")
     results = []
     for modern in (False, True):
-        page.evaluate("async modern=>{await testApp.ui.settings.setSettingValue('Comfy.VueNodes.Enabled',modern);testApp.graph.clear();window.n=LiteGraph.createNode('MiniMaxH3Director');n.pos=[50,50];testApp.graph.add(n)}", modern)
+        page.evaluate("async modern=>{await testApp.ui.settings.setSettingValue('Comfy.VueNodes.Enabled',modern);testApp.graph.clear();window.n=LiteGraph.createNode('DaSiWaMiniMaxH3Director');n.pos=[50,50];testApp.graph.add(n)}", modern)
         button = page.get_by_role('button', name='Join clips…', exact=True)
         button.wait_for(state='visible')
         button.evaluate('(b)=>b.click()')
@@ -75,14 +75,14 @@ with sync_playwright() as playwright:
         assert len(prompt) == 1 and next(iter(prompt.values()))['class_type'] == 'DaSiWaH3ClipAssemble'
         dialog.get_by_role('button', name='Close', exact=True).click()
         expect(dialog).to_have_count(0)
-        page.evaluate("async graph=>{await testApp.loadGraphData(graph);window.n=testApp.graph._nodes.find(n=>n.comfyClass==='MiniMaxH3Director')}", saved['graph'])
+        page.evaluate("async graph=>{await testApp.loadGraphData(graph);window.n=testApp.graph._nodes.find(n=>n.comfyClass==='DaSiWaMiniMaxH3Director')}", saved['graph'])
         state = page.evaluate("JSON.parse(n.widgets.find(w=>w.name==='timeline_data').value)")
         assert state['clip_assembly'] == saved['state']['clip_assembly']
         assert state['continuity']['source_id'] == saved['state']['continuity']['source_id']
         results.append(dict(modern=modern, roundtrip='passed', isolated_model_free_queue='passed'))
     page.evaluate("""async()=>{
         const a=testApp;a.graph.clear();
-        const types=['MiniMaxH3Director','MiniMaxH3DirectorGuide','DaSiWaH3ContinuitySegmentPrepare','DaSiWaH3TiledUpscale','DaSiWaH3ContinuitySegmentDecode','DaSiWa_EnhancedVideoCombine','DaSiWaH3ContinuityPublish'];
+        const types=['DaSiWaMiniMaxH3Director','MiniMaxH3DirectorGuide','DaSiWaH3ContinuitySegmentPrepare','DaSiWaH3TiledUpscale','DaSiWaH3ContinuitySegmentDecode','DaSiWa_EnhancedVideoCombine','DaSiWaH3ContinuityPublish'];
         const [d,g,p,u,dec,exp,pub]=types.map(t=>{const n=LiteGraph.createNode(t);a.graph.add(n);return n});
         const wire=(from,name,to,input)=>from.connect(from.outputs.findIndex(x=>x.name===name),to,to.inputs.findIndex(x=>x.name===input));
         wire(d,'guide',g,'guide');wire(g,'continuity_context',p,'context');wire(p,'render_latent',u,'latent');wire(p,'segment_context',u,'continuity_context');wire(u,'latent',dec,'latent');wire(p,'segment_context',dec,'context');wire(dec,'images',exp,'images');wire(exp,'filename',pub,'filename');wire(p,'ticket',pub,'ticket');

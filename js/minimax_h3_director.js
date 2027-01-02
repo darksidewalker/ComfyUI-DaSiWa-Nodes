@@ -4,6 +4,7 @@ import { openDaSiWaRefModExport } from "./refmod_export.js";
 import { openClipAssembly } from "./minimax_h3_clips.js";
 import { forgeReferences, refPromptFields, refTemplate, inheritedDefinitions, referenceSnapshot, refModDescription, refModRole } from "./minimax_h3_forge_state.js";
 import { CONTINUITY_DEFAULTS as DEFAULT_CONTINUITY, continuityTiming, normalizeContinuity, installSegmentGraphValidation, newContinuitySession, sourceId as continuitySourceId } from "./minimax_h3_continuity.js";
+import { DIRECTOR_ID, migrateWorkflow, installApiGraphMigration } from "./minimax_h3_director_migration.js";
 
 let h3VaeErrorPopupInstalled = false;
 let loadingGraph = false;
@@ -24,7 +25,7 @@ function installH3VaeErrorPopup() {
   ];
 
   api.addEventListener("execution_error", ({ detail }) => {
-    if (detail?.node_type !== "MiniMaxH3Director" && detail?.node_type !== "MiniMaxH3DirectorGuide") return;
+    if (detail?.node_type !== DIRECTOR_ID && detail?.node_type !== "MiniMaxH3DirectorGuide") return;
     const message = String(detail?.exception_message || "");
     const known = knownErrors.find(entry => message.includes(entry.match));
     if (known) window.alert(`MINIMAX H3: ${known.title}\n\n${known.text}\n\n${message}`);
@@ -220,14 +221,17 @@ function createBuilderField(label, value, opts = {}, fieldHeights = {}) {
   return wrapper;
 }
 
+const DIRECTOR_WIDGETS = ["mode", "prompt", "duration", "timeline_data", "builder_state"];
+
 function install(node) {
   if (node.__dasiwaH3Installed) return;
+  // Another pack's node, or a placeholder for a missing one, must not get this editor.
+  if (!DIRECTOR_WIDGETS.every(name => node.widgets?.some(w => w.name === name))) return;
   node.__dasiwaH3Installed = true;
   let nodeRemoved = false;
   installStyles();
   if (!window.__dasiwaH3MenuCloseInstalled) { window.__dasiwaH3MenuCloseInstalled = true; window.addEventListener("pointerdown", event => { const open = document.querySelector(".ds-h3-res-menu.open"); if (open && !open.parentElement.contains(event.target)) open.classList.remove("open"); }, true); }
   const dataWidget = node.widgets?.find(w => w.name === "timeline_data");
-  if (!dataWidget) return;
   dataWidget.hidden = true; dataWidget.options = { ...(dataWidget.options || {}), hidden: true };
   dataWidget.draw = () => {}; dataWidget.computeSize = () => [0, -4];
   let state = parseState(dataWidget.value);
@@ -2289,6 +2293,8 @@ installSegmentGraphValidation(app);
 
 app.registerExtension({
   name: "DaSiWa.MiniMaxH3Director",
+  init() { installApiGraphMigration(app); },
+  beforeConfigureGraph(graphData) { migrateWorkflow(graphData); },
   beforeLoadGraph() { loadingGraph = true; },
   afterConfigureGraph() {
     loadingGraph = false;
@@ -2301,10 +2307,10 @@ app.registerExtension({
   afterLoadGraph() { loadingGraph = false; },
   onGraphLoadError() { loadingGraph = false; },
   nodeCreated(node) {
-    if (node.comfyClass === "MiniMaxH3Director") install(node);
+    if (node.comfyClass === DIRECTOR_ID) install(node);
   },
   loadedGraphNode(node) {
-    if (node.comfyClass === "MiniMaxH3Director") {
+    if (node.comfyClass === DIRECTOR_ID) {
       install(node);
       node.__dasiwaH3RestorePersistedState?.();
     }

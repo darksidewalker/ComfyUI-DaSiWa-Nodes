@@ -5,7 +5,7 @@ import { installSegmentGraphValidation } from '../../js/minimax_h3_continuity.js
 function segmentPrompt(prefix = '') {
   const id = name => prefix + name;
   return {
-    [id('director')]: { class_type: 'MiniMaxH3Director', inputs: { timeline_data: JSON.stringify({ continuity: { version: 3, output_mode: 'segment', capture: true } }) } },
+    [id('director')]: { class_type: 'DaSiWaMiniMaxH3Director', inputs: { timeline_data: JSON.stringify({ continuity: { version: 3, output_mode: 'segment', capture: true } }) } },
     [id('guide')]: { class_type: 'MiniMaxH3DirectorGuide', inputs: { guide: [id('director'), 0] } },
     [id('prepare')]: { class_type: 'DaSiWaH3ContinuitySegmentPrepare', inputs: { context: [id('guide'), 2] } },
     [id('decode')]: { class_type: 'DaSiWaH3ContinuitySegmentDecode', inputs: { latent: [id('prepare'), 0], context: [id('prepare'), 1] } },
@@ -47,7 +47,7 @@ test('requires each Director to have its own connected segment chain', async () 
 });
 
 test('full output and ordinary workflow saving need no segment chain', async () => {
-  const output = { director: { class_type: 'MiniMaxH3Director', inputs: { timeline_data: '{"continuity":{"output_mode":"full"}}' } } };
+  const output = { director: { class_type: 'DaSiWaMiniMaxH3Director', inputs: { timeline_data: '{"continuity":{"output_mode":"full"}}' } } };
   const app = { graph: { serialize: () => ({ nodes: [] }) }, async graphToPrompt() { return { output }; } };
   const serialize = app.graph.serialize;
   installSegmentGraphValidation(app);

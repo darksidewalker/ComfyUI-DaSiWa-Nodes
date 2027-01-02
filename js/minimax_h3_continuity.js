@@ -1,4 +1,5 @@
 import { refPromptFields } from "./minimax_h3_forge_state.js";
+import { DIRECTOR_ID } from "./minimax_h3_director_migration.js";
 
 // Pure frontend counterparts of nodes/h3_continuity/core.py. Tested for parity.
 export const CONTINUITY_DEFAULTS = { version: 3, output_mode: "full", source_kind: "checkpoint", source_id: "", source_video_id: "", source_video: null, use_references: false, operation: "new", capture: false, session: "", overlap_frames: 22, continuation_prompt: "", idea: "" };
@@ -73,7 +74,7 @@ export function installSegmentGraphValidation(app) {
     const prompt = await graphToPrompt.apply(this, args);
     // Core resolves subgraphs, reroutes and bypasses before this check.
     for (const [id, node] of Object.entries(prompt.output)) {
-      if (node.class_type !== "MiniMaxH3Director") continue;
+      if (node.class_type !== DIRECTOR_ID) continue;
       const state = JSON.parse(node.inputs.timeline_data);
       const c = state.continuity;
       if (c?.output_mode !== "segment") continue;

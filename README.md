@@ -212,6 +212,7 @@ Every node with its inputs and outputs is in **[NODES.md](NODES.md)**. Every fea
 
 ## What's new
 
+- **0.6.0, breaking:** the MiniMaxH3 Director has a [new node ID](docs/news_and_changelog.md#news), because another pack uses the old one. Workflows are updated when you open them; API graphs need a script once.
 - **0.5.97:** H3 continuations can [hold the first frame](docs/h3_continuity.md) of the chain (opt-in).
 - **0.5.96:** [Mimics](docs/mimics.md) copy a movement from a video without copying the person.
 - **0.5.95:** RefMods can say what they are for, and Cast cards work in continuations.
@@ -260,7 +261,7 @@ Tiled sampling, temporal windows, chunked resizing and bounded RTX passes keep m
 <td valign="top">
 
 ### 🔁 Saved workflows still open
-Node IDs stay the same when a node gets a new name, and older settings are carried over.
+Node IDs stay the same when a node gets a new name, and older settings are carried over. The one ID that had to change, the MiniMaxH3 Director's in 0.6.0, is updated when you open the workflow.
 
 </td>
 </tr>

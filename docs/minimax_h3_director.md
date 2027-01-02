@@ -36,6 +36,8 @@ flowchart LR
 
 Only the active Director model socket is requested (lazy loading). A LoRA loader, MiniMax H3 Cache, attention patcher, or model preview override may feed that socket **before** Director. Do not loop Director's model output into its own upstream loader. External width and height overwrite sockets must both be connected; they override canvas calculations and input scaling. `external_prompt_overwrite` accepts a nonempty external prompt for ordinary generations. `frame_rate` defaults to 24, accepts 0.1–240, and is also an output; continuity uses its own native timing constraints.
 
+> **Node ID since 0.6.0:** `DaSiWaMiniMaxH3Director` (before: `MiniMaxH3Director`, which another node pack registers too). Workflows are updated when you open them. Graphs you send straight to `/prompt` need `python tools/migrate_h3_director_id.py --write <file or folder>` once. [Why →](news_and_changelog.md#news)
+
 ## Choose a mode
 
 | Mode | Use it for | References |

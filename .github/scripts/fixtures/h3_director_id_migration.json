@@ -1,0 +1,17 @@
+{
+  "workflow": {
+    "nodes": [
+      {"id": 1, "type": "MiniMaxH3Director", "inputs": [{"name": "fl2va_model", "type": "MODEL"}], "outputs": [{"name": "guide", "type": "MINIMAX_H3_DIRECTOR_GUIDE"}], "properties": {"Node name for S&R": "MiniMaxH3Director"}, "widgets_values": ["T2VA", "a MiniMaxH3Director prompt"]},
+      {"id": 2, "type": "MiniMaxH3Director", "title": "AIMixer", "inputs": [{"name": "model", "type": "MODEL"}, {"name": "task_type", "type": "COMBO"}], "outputs": [{"name": "images", "type": "IMAGE"}], "properties": {"Node name for S&R": "MiniMaxH3Director"}},
+      {"id": 3, "type": "MiniMaxH3DirectorGuide", "inputs": [{"name": "guide", "type": "MINIMAX_H3_DIRECTOR_GUIDE"}], "outputs": [{"name": "positive", "type": "CONDITIONING"}]}
+    ],
+    "definitions": {"subgraphs": [{"id": "s", "nodes": [
+      {"id": 4, "type": "MiniMaxH3Director", "outputs": [{"name": "guide", "type": "MINIMAX_H3_DIRECTOR_GUIDE"}], "properties": {}}
+    ]}]}
+  },
+  "api": {
+    "1": {"class_type": "MiniMaxH3Director", "inputs": {"mode": "T2VA", "prompt": ["9", 0], "width": 1344, "height": 768, "duration": 5, "ref_image_size": "match", "timeline_data": "{}"}},
+    "2": {"class_type": "MiniMaxH3Director", "inputs": {"model": ["8", 0], "task_type": "t2v", "global_prompt": "x", "total_frames": 124, "timeline_data": "{}"}},
+    "3": {"class_type": "MiniMaxH3DirectorGuide", "inputs": {"guide": ["1", 0]}}
+  }
+}

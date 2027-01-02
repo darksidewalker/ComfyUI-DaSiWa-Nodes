@@ -11,7 +11,7 @@ function region(start, end) {
 }
 function harness({ nested = false } = {}) {
   const frames = [];
-  const node = { comfyClass: 'MiniMaxH3Director', widgets: Object.entries({ mode: 'FL2VA', prompt: '', width: 1344, height: 768, duration: 5, timeline_data: '{}', builder_state: '', frame_rate: 24 }).map(([name, value]) => ({ name, value })) };
+  const node = { comfyClass: 'DaSiWaMiniMaxH3Director', widgets: Object.entries({ mode: 'FL2VA', prompt: '', width: 1344, height: 768, duration: 5, timeline_data: '{}', builder_state: '', frame_rate: 24 }).map(([name, value]) => ({ name, value })) };
   const widget = name => node.widgets.find(w => w.name === name);
   const app = { graph: { _nodes: [nested ? { subgraph: { _nodes: [node] } } : node] }, registerExtension(ext) { this.extension = ext; } };
   const context = vm.createContext({ app, node, structuredClone, requestAnimationFrame: fn => frames.push(fn),
