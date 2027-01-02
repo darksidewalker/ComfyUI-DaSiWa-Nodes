@@ -52,8 +52,12 @@ def test_deas_passes_its_own_settings(monkeypatch, tmp_path):
     monkeypatch.setattr(llm, 'in_deas_environment', lambda pack: Path(pack) == ROOT)
     bridge = {'openai_url': 'http://127.0.0.1:5123/v1', 'openai_api_key': 'bridge'}
     assert llm.request_settings(server(None), None, {'settings': bridge}) == bridge
-    # The pack's own dialog inside DEAS's ComfyUI sends no address.
-    assert llm.request_settings(server(None), None, {'settings': {'unload_after': 'local'}}) == {'unload_after': 'local'}
+    saved = tmp_path / 'comfy.settings.json'
+    saved.write_text(json.dumps({'DaSiWa.H3Forge.OpenAIURL': 'http://gpu.lan:8080'}))
+    # DEAS's Local provider sends {}: a server saved in ComfyUI must not join its models.
+    assert set(llm.backends(llm.request_settings(server(saved), None, {'settings': {}}))) == {'local', 'ollama'}
+    # The pack's own dialog inside DEAS's ComfyUI sends no address and uses the saved one.
+    assert llm.request_settings(server(saved), None, {'settings': {'unload_after': 'local'}})['openai_url'] == 'http://gpu.lan:8080'
 
 
 def test_every_route_takes_the_resolved_settings():

@@ -218,10 +218,11 @@ def request_settings(server, request, body):
     it would make ComfyUI fetch any URL and send it pictures (SSRF).
 
     Addresses and the key come from that user's saved ComfyUI settings. Inside a
-    DEAS environment DEAS owns the LLM settings and passes them with the request."""
+    DEAS environment DEAS owns the LLM settings and passes them with the request;
+    empty ones mean "this machine only". The pack's own dialog sends unload_after."""
     sent = body.get("settings")
     sent = sent if isinstance(sent, dict) else {}
-    if any(key in sent for key in SETTING_KEYS) and in_deas_environment(os.path.dirname(os.path.dirname(__file__))):
+    if "unload_after" not in sent and in_deas_environment(os.path.dirname(os.path.dirname(__file__))):
         return sent
     try:
         path = server.user_manager.get_request_user_filepath(request, "comfy.settings.json", create_dir=False)

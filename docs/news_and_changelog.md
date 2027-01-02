@@ -6,6 +6,8 @@ This changelog covers **2026-07-05 → 2027-01-02**. Older history lives in the 
 
 ## News
 
+- **Fixed: DEAS with the *Local* language model lists only local models again (0.6.2).** With 0.6.1 a server saved in ComfyUI's own DaSiWa settings appeared in that list too, without the DEAS notice that text and pictures leave the PC. Only DEAS was affected.
+
 - **Security: requests and workflows can no longer choose the LLM server or a model path outside the LLM folders (0.6.1). Please update.** The Comfy Registry marked earlier versions with *ssrf*, *arbitrary-file-read* and *path-traversal* without naming a place; a check of the code found these:
   - **Server address:** Prompt Forge and the Prompt Writer took the address and API key from the request. Anyone who could reach ComfyUI's port could make it call any address and send it pictures from the input folder. ComfyUI now uses only the address saved under **Settings → DaSiWa → LLM servers**. Nothing changes in the browser. Your own scripts can no longer pass an address; save it in the settings. DEAS still passes its own.
   - **Redirects:** an LLM server that answers with a redirect gets an error instead of being followed, because the API key would go along. Enter the final address, for example `https://` instead of `http://`.
@@ -336,6 +338,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.6.2 | 01-02 | Fix: DEAS *Local* no longer lists models of a server saved in ComfyUI's settings (0.6.1 regression) |
 | 0.6.1 | 01-02 | Security: LLM server address only from the saved settings, no redirects; **breaking:** `custom_path` only inside the configured LLM folders |
 | 0.6.0 | 01-02 | **Breaking:** node ID `MiniMaxH3Director` → `DaSiWaMiniMaxH3Director`, because another pack registers the old one (#115); workflows migrate when opened, API graphs with `tools/migrate_h3_director_id.py`; DEAS keeps working. LTX Director Guide reads motion videos only from the input folder |
 | 0.5.97 | 12-31 | H3 Anchor Protection + Keystone Attention: upstream-anchor degradation protection, opt-in via continuity settings |

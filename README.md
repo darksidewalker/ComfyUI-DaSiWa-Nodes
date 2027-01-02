@@ -212,6 +212,7 @@ Every node with its inputs and outputs is in **[NODES.md](NODES.md)**. Every fea
 
 ## What's new
 
+- **0.6.1 and 0.6.2, security:** the LLM server address comes only from your saved settings, and models open only from the configured LLM folders. Please update.
 - **0.6.0, breaking:** the MiniMaxH3 Director has a [new node ID](docs/news_and_changelog.md#news), because another pack uses the old one. Workflows are updated when you open them; API graphs need a script once.
 - **0.5.97:** H3 continuations can [hold the first frame](docs/h3_continuity.md) of the chain (opt-in).
 - **0.5.96:** [Mimics](docs/mimics.md) copy a movement from a video without copying the person.
