@@ -6,6 +6,13 @@ This changelog covers **2026-07-05 → 2027-01-02**. Older history lives in the 
 
 ## News
 
+- **Mimics follow better in shorter videos, and RefMods match the original pictures (0.6.3).**
+  - **A Mimic longer than the new video is cut to its length,** as ComfyUI does with a reference clip. Before, the whole Mimic was attached and the model squeezed its movement into the shorter video. Measured with a 9.4 s movement in a 5.2 s video (3 seeds): the limbs are 6° off the original instead of 20°, and a video took 57 s instead of 103 s. Nothing changes when the video is as long as the Mimic.
+  - **Create RefMod also stores the original pictures.** The Director shows them to the text encoder instead of pictures decoded from the saved latent. The result was pixel-identical to using the pictures directly, in 4 of 4 tests. The likeness hardly changed (face similarity 0.672, before 0.658). Files grow by about 0.8 MB per 1024 px picture.
+  - **Mimics show the text encoder their stored figures,** existing files too. That made no clear difference to the movement.
+  - **New: *Picture size* in Create RefMod.** *1024 px* makes videos faster: 42 s instead of 88 s with three 1536×2688 pictures. Close-ups keep their likeness (0.797 against 0.807); a small face in a full shot loses more (0.203 against 0.230, 4 seeds each). The default stays *Full*.
+  - Existing RefMods still work, and older versions and other RefMod packs can read the new files. Create a RefMod again from the pictures to store them. With a strength below 1 the pictures are decoded as before. The idea of storing the pictures comes from [ComfyUI-RefCap](https://github.com/AEmotionStudio/ComfyUI-RefCap).
+
 - **Fixed: DEAS with the *Local* language model lists only local models again (0.6.2).** With 0.6.1 a server saved in ComfyUI's own DaSiWa settings appeared in that list too, without the DEAS notice that text and pictures leave the PC. Only DEAS was affected.
 
 - **Security: requests and workflows can no longer choose the LLM server or a model path outside the LLM folders (0.6.1). Please update.** The Comfy Registry marked earlier versions with *ssrf*, *arbitrary-file-read* and *path-traversal* without naming a place; a check of the code found these:
@@ -338,6 +345,7 @@ Quick reference for the version bumps inside this window, newest first:
 
 | Version | Date | Headline |
 |---|---|---|
+| 0.6.3 | 01-02 | Mimics are cut to the length of the new video; RefMods store their original pictures; *Picture size* in Create RefMod |
 | 0.6.2 | 01-02 | Fix: DEAS *Local* no longer lists models of a server saved in ComfyUI's settings (0.6.1 regression) |
 | 0.6.1 | 01-02 | Security: LLM server address only from the saved settings, no redirects; **breaking:** `custom_path` only inside the configured LLM folders |
 | 0.6.0 | 01-02 | **Breaking:** node ID `MiniMaxH3Director` → `DaSiWaMiniMaxH3Director`, because another pack registers the old one (#115); workflows migrate when opened, API graphs with `tools/migrate_h3_director_id.py`; DEAS keeps working. LTX Director Guide reads motion videos only from the input folder |

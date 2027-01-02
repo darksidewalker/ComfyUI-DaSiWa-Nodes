@@ -1,4 +1,6 @@
 const CONCEPTS = ['generic', 'identity', 'style', 'motion', 'audio'];
+// Keep equal to PICTURE_SIZES in nodes/refmod_export.py.
+const PICTURE_SIZES = [['Full', 'Full (up to 2048 px)'], ['1536', '1536 px'], ['1024', '1024 px (faster)']];
 const isMedia = item => item && ['image', 'video', 'audio'].includes(item.type) && typeof item.value === 'string' && item.value.trim();
 
 export function selectDaSiWaRefModSnapshot(snapshot, rows) {
@@ -29,11 +31,13 @@ export function buildDaSiWaRefModExportPrompt(output, directorId, snapshot, requ
   }
   if (!snapshot.items.some(isMedia) && !snapshot.refmods?.some(row => row?.name)) throw new Error('Select at least one media reference or saved RefMod.');
   if (!CONCEPTS.includes(settings.concept_type ?? 'generic')) throw new Error('Unsupported concept type.');
+  if (!PICTURE_SIZES.some(([value]) => value === (settings.picture_size ?? 'Full'))) throw new Error('Unsupported picture size.');
   const prompt = {};
   const inputs = {
     timeline_data: JSON.stringify(snapshot), request_id: requestId,
     name: settings.name ?? '', description: settings.description ?? '', concept_type: settings.concept_type ?? 'generic',
   };
+  if ((settings.picture_size ?? 'Full') !== 'Full') inputs.picture_size = settings.picture_size;
   const visual = snapshot.items.some(item => item.value && (item.type === 'image' || item.type === 'video' && item.media_mode !== 'audio'));
   const audio = snapshot.items.some(item => item.value && (item.type === 'audio' || item.type === 'video' && (['audio', 'video_audio'].includes(item.media_mode) || item.audio)));
   if (visual || audio) {
@@ -169,6 +173,10 @@ export function openDaSiWaRefModExport({ api, app, node, snapshot, viewUrl, onSa
   for (const value of CONCEPTS) { const option = el('option', 'option', value); option.value = value; concept.append(option); }
   concept.value = 'generic'; concept.title = 'Metadata describing the reference concept; does not train a model.';
   field('Concept type', concept);
+  const pictureSize = el('select', 'concept');
+  for (const [value, label] of PICTURE_SIZES) { const option = el('option', 'option', label); option.value = value; pictureSize.append(option); }
+  pictureSize.value = 'Full'; pictureSize.title = 'Short edge new pictures are scaled down to, never up. Smaller generates faster; a small face in a full-body picture loses a little likeness. Saved RefMod members keep their size.';
+  field('Picture size', pictureSize);
   const description = el('textarea', 'description'); description.title = 'Description stored in this bundle; the Director prompt is unchanged.';
   field('Bundle description', description, settingsPanel, true);
   dialog.append(settingsPanel);
@@ -290,7 +298,7 @@ export function openDaSiWaRefModExport({ api, app, node, snapshot, viewUrl, onSa
     controls.forEach(control => { control.disabled = true; }); close.focus();
     try {
       const selected = selectDaSiWaRefModSnapshot(snapshot, rows.map(row => ({ kind: row.kind, index: row.index, memberIndex: row.memberIndex, selected: row.checked.checked, description: row.text.value })));
-      const result = await queueDaSiWaRefModExport({ api, app, node, snapshot: selected, settings: { name: name.value, description: description.value, concept_type: concept.value }, signal: controller.signal, isRemoved, onStatus: report });
+      const result = await queueDaSiWaRefModExport({ api, app, node, snapshot: selected, settings: { name: name.value, description: description.value, concept_type: concept.value, picture_size: pictureSize.value }, signal: controller.signal, isRemoved, onStatus: report });
       if (closed || isRemoved()) return;
       locked = true;
       busy = false;

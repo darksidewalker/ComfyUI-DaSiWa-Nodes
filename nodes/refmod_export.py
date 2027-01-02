@@ -8,7 +8,8 @@ from pathlib import Path
 import torch
 from safetensors.torch import save_file
 
-from .helper_refmod_format import _validate_refmod_latent, load_refmods, refmods_roots
+from .helper_refmod_format import RUNTIME_KEYS, _validate_refmod_latent, load_refmods, refmods_roots
+from .refmod_view import VIEW_TENSOR, encode_picture
 
 
 def dasiwa_interrupted():
@@ -40,7 +41,9 @@ def dasiwa_save_bundle(refs, warnings, name='', description='', concept_type='ge
     tensors, members = {}, []
     for index, (latent, metadata) in enumerate(refs):
         dasiwa_interrupted()
-        meta = dict(metadata)
+        meta = {key: value for key, value in metadata.items() if key not in RUNTIME_KEYS}
+        if metadata.get('_view') is not None:
+            tensors[VIEW_TENSOR.format(f'ref_{index}')] = metadata['_view']
         if meta.get('kind') not in {'image', 'video', 'audio'}:
             raise ValueError('Invalid RefMod member kind.')
         _validate_refmod_latent(latent, meta, str(index + 1))
@@ -200,7 +203,24 @@ def dasiwa_decode_media(path, stream_kind, start, end):
         return source[nearest]
 
 
-def dasiwa_export_refs(timeline_data, vae=None, audio_vae=None):
+PICTURE_SIZES = {'Full': 2048, '1536': 1536, '1024': 1024}
+
+
+def dasiwa_fit_picture(picture, short_edge):
+    """[1, H, W, 3] scaled down to the short edge, as exact 8-bit values so that the stored picture replays the same."""
+    import comfy.utils
+    height, width = picture.shape[1:3]
+    scale = short_edge / min(height, width)
+    if scale >= 1:
+        return picture
+    size = [max(32, round(edge * scale / 32) * 32) for edge in (width, height)]
+    small = comfy.utils.common_upscale(picture[..., :3].movedim(-1, 1), *size, 'lanczos', 'disabled').movedim(1, -1)
+    return (small * 255.0).round().clamp(0, 255) / 255.0
+
+
+def dasiwa_export_refs(timeline_data, vae=None, audio_vae=None, picture_size='Full'):
+    if picture_size not in PICTURE_SIZES:
+        raise ValueError('Invalid RefMod picture size.')
     state = json.loads(timeline_data)
     if not isinstance(state, dict):
         raise ValueError('RefMod snapshot must be an object.')
@@ -240,7 +260,7 @@ def dasiwa_export_refs(timeline_data, vae=None, audio_vae=None):
                 check_dimensions(*image.size)
                 if image.width * image.height * 36 > 1024 ** 3:
                     raise ValueError('RefMod image exceeds the decode estimate; use a downscaled source.')
-            kwargs['ref_images'] = {'ref_image_1': load_image(value, root)}
+            kwargs['ref_images'] = {'ref_image_1': dasiwa_fit_picture(load_image(value, root), PICTURE_SIZES[picture_size])}
         else:
             start, end = dasiwa_media_crop(item, path, 'video' if kind == 'video' and (visual or has_attached) else 'audio')
             crop = {'trim_start': start, 'trim_end': end}
@@ -269,6 +289,9 @@ def dasiwa_export_refs(timeline_data, vae=None, audio_vae=None):
                       'source_role': item.get('forge_role'), 'source_audio': attached if has_attached else None}
         if kind == 'video' and visual:
             provenance.update(source_frame_rate=24, source_frame_count=count, encoded_frame_count=retained)
+        if kind == 'image':
+            # The text encoder later sees this picture, not one decoded from the latent.
+            provenance['_view'] = encode_picture(kwargs['ref_images']['ref_image_1'], blocks[0]['latent'])
         for block in blocks:
             for key, member_kind in [('latent', 'image' if kind == 'image' else 'video'), ('audio_latent', 'audio')]:
                 if block.get(key) is not None:
@@ -325,6 +348,7 @@ class DaSiWaH3RefModExport:
         }, 'optional': {
             'vae': ('VAE', {'tooltip': 'MiniMax H3 video VAE, required for raw images/video.'}),
             'audio_vae': ('VAE', {'tooltip': 'MiniMax H3 audio VAE, required for raw audio or selected video sound.'}),
+            'picture_size': (list(PICTURE_SIZES), {'default': 'Full', 'tooltip': 'Short edge a picture is scaled down to, never up. Full: 2048 px.'}),
         }}
 
     RETURN_TYPES = ('STRING',)
@@ -334,12 +358,12 @@ class DaSiWaH3RefModExport:
     OUTPUT_NODE = True
 
     def create_refmod(self, timeline_data, request_id, name='', description='', concept_type='generic',
-                      vae=None, audio_vae=None):
+                      vae=None, audio_vae=None, picture_size='Full'):
         dasiwa_interrupted()
         if not isinstance(request_id, str) or not request_id:
             raise ValueError('A nonempty RefMod request_id is required.')
         dasiwa_validate_name(name)
-        refs, warnings = dasiwa_export_refs(timeline_data, vae, audio_vae)
+        refs, warnings = dasiwa_export_refs(timeline_data, vae, audio_vae, picture_size)
         name = dasiwa_save_bundle(refs, warnings, name, description, concept_type)
         counts = {kind: sum(meta['kind'] == kind for _, meta in refs) for kind in ('image', 'video', 'audio')}
         message = f'Saved {name}.safetensors ({len(refs)} members); {counts}'

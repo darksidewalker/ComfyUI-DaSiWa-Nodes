@@ -2,6 +2,7 @@
 
 from .helper_minimax_h3_director import FPS, normalize_guide
 from .helper_refmod_format import refmod_fingerprint
+from .refmod_view import cut_to_length, native_view
 from .helper_logging import log_dasiwa
 
 
@@ -61,6 +62,18 @@ def _validate_h3_vaes(vae, audio_vae, mode, *, audio_required=True):
                 "MiniMax H3 Director: Video VAE is connected to the "
                 "'audio_vae' slot. Connect minimax_h3_audio_vae_* to 'audio_vae'."
             )
+
+def _stored_view(block, latent):
+    """The reference's own pixels from the file, or None: then they are decoded from the latent, as before 0.6.3.
+    A strength below 1 weakens the decoded picture too, so it keeps decoding."""
+    if block.get("_view") is None or float(block.get("strength", 1)) != 1:
+        return None
+    try:
+        return native_view(block["_view"], block["kind"], latent, FPS // 2)
+    except Exception as exc:
+        log_dasiwa("MiniMax H3 Director Guide", f"RefMod '{block.get('name', '')}': stored picture not readable ({exc}); decoding the latent")
+        return None
+
 
 class MiniMaxH3DirectorGuide:
     """Turn one Director guide socket into the exact native MiniMax H3 call."""
@@ -246,7 +259,12 @@ class MiniMaxH3DirectorGuide:
                                           "audio_latent": block["latent"]})
                     continue
                 latent = block["latent"]
-                pixels = vae.decode(latent)
+                if block["kind"] == "video" and block.get("_concept") == "motion":
+                    # As the native node does with a clip longer than the new video. Other video RefMods can be stills
+                    # of one person stacked along time; they stay whole.
+                    latent = cut_to_length(latent, state.length)
+                view = _stored_view(block, latent)
+                pixels = vae.decode(latent) if view is None else view
                 if getattr(pixels, "ndim", 0) == 5 and pixels.shape[0] == 1:
                     pixels = pixels[0]
                 if getattr(pixels, "ndim", 0) != 4 or pixels.shape[-1] != 3:
@@ -255,7 +273,7 @@ class MiniMaxH3DirectorGuide:
                 is_video = block["kind"] == "video" or (getattr(latent, "ndim", 0) >= 5 and latent.shape[2] > 1)
                 if is_video:
                     # Match native H3's 2-fps Qwen presentation; keep the full DiT latent.
-                    qwen_frames = pixels[::FPS // 2].cpu().clone()
+                    qwen_frames = pixels[::FPS // 2].cpu().clone() if view is None else view
                     decoded_items.append({"type": "video", "data": qwen_frames,
                                           "timestamps": [i / 2.0 for i in range(qwen_frames.shape[0])]})
                     native_block = {"kind": block["kind"], "latent": latent,

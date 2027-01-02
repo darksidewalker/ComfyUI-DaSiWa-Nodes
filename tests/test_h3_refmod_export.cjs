@@ -379,6 +379,10 @@ test('builds unique isolated export with exact snapshot and metadata without mut
   assert.equal(exported.inputs.name, 'Portrait');
   assert.equal(exported.inputs.description, 'Bundle text');
   assert.equal(exported.inputs.concept_type, 'identity');
+  assert.ok(!('picture_size' in exported.inputs));
+  const small = build(output, '1', snapshot, 'small', { picture_size: '1024' });
+  assert.equal(small.prompt[small.exportId].inputs.picture_size, '1024');
+  assert.throws(() => build(output, '1', snapshot, 'bad', { picture_size: '64' }), /picture size/i);
   assert.deepEqual({ output, snapshot }, original);
   assert.notEqual(build(output, '1', snapshot, 'other').exportId, result.exportId);
 });

@@ -38,6 +38,10 @@ Measured on one dance of two people (5.2 s, 1152×640, two seeds). *Follows* is 
 
 The strength made no visible difference between 0.6 and 1.0.
 
+## Length
+
+A Mimic longer than the new video is cut to its length: the video shows the start of the movement at its real speed. Make the video as long as the Mimic to get all of it. Before 0.6.3 the whole movement was squeezed into the shorter video.
+
 ## Prompt
 
 Say who does what by the greys: *`<Subject 1>` performs the movement of the dark grey figure*. State that only the movement is taken from `<Video N>`; Prompt Forge writes this for the role *Motion*.
@@ -51,7 +55,7 @@ Say who does what by the greys: *`<Subject 1>` performs the movement of the dark
 | Part | Content |
 |---|---|
 | `ref_0` | MiniMax H3 video latent, half precision |
-| `mimic_clip` | the figures as MP4 bytes (`uint8`) |
+| `mimic_clip` | the figures as MP4 bytes (`uint8`); the Director shows them to the text encoder |
 | header `refmod_meta` | RefMod bundle v5, `concept_type: motion` |
 | header `mimic` | JSON: version, movement, instruction, people, their names, type, size, frames, clip size |
 

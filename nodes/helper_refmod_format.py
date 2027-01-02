@@ -6,9 +6,12 @@ from typing import Dict, List, Optional, Tuple
 
 from safetensors import safe_open
 
+from .refmod_view import VIEW_TENSOR
+
 META_KEYS = ("refmod_meta", "audio_refmod_meta")
 SKIP_DIRS = {"graph_presets", ".git", "__pycache__"}
 MOD_KINDS = {"image", "video", "audio"}
+RUNTIME_KEYS = ("_view", "_concept")
 
 
 def refmods_roots() -> List[str]:
@@ -157,6 +160,15 @@ def _validate_refmod_latent(latent, meta: Dict, label: str) -> None:
         raise ValueError(f"Invalid tensor layout for RefMod {label}.")
 
 
+def _mimic_clips(header) -> Dict[str, str]:
+    """{latent tensor: tensor of the clip it was made from}: a Mimic has held its clip since 0.5.96."""
+    try:
+        facts = json.loads((header or {}).get("mimic", "null"))
+        return {entry["tensor"]: facts["clip"]["tensor"] for entry in facts["encoded"]}
+    except (KeyError, TypeError, ValueError):
+        return {}
+
+
 def load_refmods(name: str) -> List[Tuple["object", Dict]]:
     path = find_mod_path(name)
     meta = read_refmod_meta(path)
@@ -165,6 +177,8 @@ def load_refmods(name: str) -> List[Tuple["object", Dict]]:
     members = _refmod_members(meta)
     tensors = []
     with safe_open(_safetensors_path(path), framework="pt", device="cpu") as handle:
+        stored = set(handle.keys())
+        clips = _mimic_clips(handle.metadata())
         for index, member in enumerate(members):
             key = f"ref_{index}" if meta["kind"] == "bundle" else "latent"
             try:
@@ -173,6 +187,10 @@ def load_refmods(name: str) -> List[Tuple["object", Dict]]:
                 raise ValueError(f"RefMod '{name}' is missing tensor '{key}'.") from exc
             if meta["kind"] == "bundle":
                 _validate_refmod_latent(latent, member, f"'{name}' member {index}")
+            view = next((k for k in (VIEW_TENSOR.format(key), clips.get(key)) if k in stored), None)
+            # Only for this run, see RUNTIME_KEYS: never part of a saved member.
+            member = {**member, "_view": handle.get_tensor(view).clone() if view and member["kind"] != "audio" else None,
+                      "_concept": meta.get("concept_type", "generic")}
             tensors.append((latent, member))
     return tensors
 
